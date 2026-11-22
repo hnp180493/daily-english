@@ -21,6 +21,7 @@ import { scoreTranslation, TODAY_LIMITS } from '../../services/today/today-sessi
 import { TodaySessionService } from '../../services/today/today-session.service';
 import { TranslationService } from '../../services/translation.service';
 import { TTSService } from '../../services/tts.service';
+import { combinedStreak, NnaBridgeService } from '../../services/nna-bridge.service';
 
 /**
  * "Học hôm nay" — one button, ~10 minutes, no decisions:
@@ -42,6 +43,7 @@ export class TodayComponent implements OnInit, OnDestroy {
   private tts = inject(TTSService);
   private analyzer = inject(WebSpeechAnalyzerService);
   private progress = inject(ProgressService);
+  private nna = inject(NnaBridgeService);
 
   protected readonly levels = [DifficultyLevel.BEGINNER, DifficultyLevel.INTERMEDIATE, DifficultyLevel.ADVANCED];
   protected readonly limits = TODAY_LIMITS;
@@ -71,6 +73,8 @@ export class TodayComponent implements OnInit, OnDestroy {
     this.progress.getProgressSignal()(); // re-evaluate when progress changes
     return this.progress.calculateStreak();
   });
+  /** Streak counting Nghe Nối Âm too (signed in, and the learner uses it); null = not shown. */
+  protected readonly sharedStreak = signal<number | null>(null);
   protected readonly step = this.today.currentStep;
   protected readonly card = computed(() => {
     const s = this.step();
@@ -101,6 +105,18 @@ export class TodayComponent implements OnInit, OnDestroy {
   async ngOnInit(): Promise<void> {
     const active = this.today.session();
     this.level.set(active && this.today.isActive() ? active.level : await this.today.resolveLevel());
+    void this.loadSharedStreak();
+  }
+
+  private async loadSharedStreak(): Promise<void> {
+    try {
+      const days = await this.nna.sharedDays();
+      if (!days || !days.some((d) => d.nna)) return;
+      const n = combinedStreak(days.map((d) => d.day));
+      this.sharedStreak.set(n > 0 ? n : null);
+    } catch {
+      // optional line
+    }
   }
 
   ngOnDestroy(): void {

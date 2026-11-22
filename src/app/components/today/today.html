@@ -222,6 +222,9 @@
         </div>
       </div>
       <p class="intro-sub">{{ translate.t('today.subtitle') }}</p>
+      @if (sharedStreak(); as n) {
+        <p class="muted small shared-streak">🔗 {{ translate.t('today.shared_streak').replace('{n}', '' + n) }}</p>
+      }
 
       <div class="week">
         @for (d of week(); track d.key) {

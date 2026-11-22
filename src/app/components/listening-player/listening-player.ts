@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, OnDestroy, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, switchMap, takeUntil } from 'rxjs';
@@ -8,6 +8,7 @@ import { ListeningService } from '../../services/listening.service';
 import { TTSService } from '../../services/tts.service';
 import { FlashcardService } from '../../services/flashcard.service';
 import { ToastService } from '../../services/toast.service';
+import { ListenClock, NnaBridgeService } from '../../services/nna-bridge.service';
 
 type Mode = 'listen' | 'transcript' | 'quiz' | 'result';
 
@@ -25,6 +26,9 @@ export class ListeningPlayerComponent implements OnDestroy {
   private tts = inject(TTSService);
   private flashcards = inject(FlashcardService);
   private toast = inject(ToastService);
+  private nna = inject(NnaBridgeService);
+  /** Time the speech engine actually spoke this visit (sent to Nghe Nối Âm's listening log on leaving). */
+  private clock = new ListenClock();
   private destroy$ = new Subject<void>();
   private autoPlayTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -82,6 +86,7 @@ export class ListeningPlayerComponent implements OnDestroy {
       )
       .subscribe((track) => {
         this.stop();
+        this.reportListening(); // the previous track's time, when the route switches tracks
         this.track.set(track);
         this.resetState();
         this.isLoading.set(false);
@@ -91,6 +96,7 @@ export class ListeningPlayerComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.clearAutoPlayTimer();
     this.tts.stop();
+    this.reportListening();
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -142,6 +148,7 @@ export class ListeningPlayerComponent implements OnDestroy {
     this.tts.speak(
       seg.text,
       () => {
+        this.clock.stop();
         this.isPlaying.set(false);
         if (this.isAutoPlay() && idx < t.segments.length - 1) {
           this.autoPlayTimer = setTimeout(() => {
@@ -152,8 +159,15 @@ export class ListeningPlayerComponent implements OnDestroy {
         }
       },
       undefined,
-      { rate, onError: () => this.isPlaying.set(false) }
+      {
+        rate,
+        onError: () => {
+          this.clock.stop();
+          this.isPlaying.set(false);
+        },
+      }
     );
+    this.clock.start();
     // After speak(): its internal stop() fires the previous utterance's onError
     this.isPlaying.set(true);
   }
@@ -197,7 +211,20 @@ export class ListeningPlayerComponent implements OnDestroy {
   stop(): void {
     this.clearAutoPlayTimer();
     this.tts.stop();
+    this.clock.stop();
     this.isPlaying.set(false);
+  }
+
+  /** Tab closed: send what was listened so far (best effort). */
+  @HostListener('window:pagehide')
+  onPageHide(): void {
+    this.reportListening();
+  }
+
+  private reportListening(): void {
+    const t = this.track();
+    const seconds = this.clock.take();
+    if (t) void this.nna.reportListening(t.id, t.title, seconds).catch(() => undefined);
   }
 
   private clearAutoPlayTimer(): void {
