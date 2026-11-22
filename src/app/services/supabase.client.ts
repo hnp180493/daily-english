@@ -1,7 +1,9 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { environment } from '../../environments/environment';
+import { zoneSafeNavigatorLock } from './supabase-lock';
 
 // Main Supabase client - User data, achievements, favorites, reviews, etc.
+// The one client for this project (one GoTrueClient per storage key); every service imports it from here.
 export const supabaseClient: SupabaseClient = createClient(
   environment.supabase.url,
   environment.supabase.anonKey,
@@ -11,7 +13,9 @@ export const supabaseClient: SupabaseClient = createClient(
       autoRefreshToken: true,
       detectSessionInUrl: true,
       flowType: 'pkce',
-      debug: false
+      debug: false,
+      // The default cross-tab Web Locks lock, made safe for zone.js (see supabase-lock.ts)
+      lock: zoneSafeNavigatorLock
     }
   }
 );
