@@ -66,11 +66,11 @@
                 ✍️ {{ translate.t('header.menu.writing') }}
                 <span class="beta-tag">{{ translate.t('common.beta') }}</span>
               </a>
-              <a routerLink="/listening" routerLinkActive="active" class="dropdown-item">
-                🎧 {{ translate.t('header.menu.listening') }}
-                <span class="beta-tag">{{ translate.t('common.beta') }}</span>
-              </a>
             }
+            <!-- Nghe Nối Âm, its own app served at /english-listening/ on this domain: a full page load, not the router -->
+            <a href="/english-listening/" class="dropdown-item">
+              🎧 {{ translate.t('header.menu.listening') }}
+            </a>
             <a routerLink="/guide" routerLinkActive="active" class="dropdown-item">
               📚 {{ translate.t('header.menu.guide') }}
             </a>
