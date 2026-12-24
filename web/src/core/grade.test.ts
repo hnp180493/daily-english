@@ -57,7 +57,7 @@ it('never says twice what stands beside the mistake already', () => {
   expect(g.segs).toEqual([{ same: "She's just too lazy to" }, { wrong: 'putting glass', right: 'put on her glasses.' }]);
 });
 it('a name typed without its marks is no mistake', () => {
-  for (const x of PASSAGES.flatMap((p) => p.sentences).filter((x) => /[^\x00-\x7f]/.test(x.model))) expect(isRight(x, x.model.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')), x.model).toBe(true);
+  for (const x of PASSAGES.flatMap((p) => p.sentences).filter((x) => /[^ -~]/.test(x.model))) expect(isRight(x, x.model.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')), x.model).toBe(true);
   expect(diffWords('We met at a cafe in Da Lat', 'We met at a café in Đà Lạt.').some((x) => 'wrong' in x)).toBe(false);
 });
 it('keys hit at random are never right, and need no AI', () => {
