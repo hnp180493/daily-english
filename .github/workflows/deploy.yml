@@ -1,5 +1,6 @@
 name: Deploy to GitHub Pages
 
+# Builds web/ (the app). The Angular site in src/ is no longer deployed.
 on:
   push:
     branches:
@@ -18,6 +19,12 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    env:
+      VITE_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,118 +32,35 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+
+      # without them the app builds fine but has no sign-in
+      - name: Check secrets
+        run: |
+          test -n "$VITE_SUPABASE_URL" || { echo "::error::SUPABASE_URL is empty"; exit 1; }
+          test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" || { echo "::error::SUPABASE_ANON_KEY is empty"; exit 1; }
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Debug secrets
-        run: |
-          echo "Checking if secrets are available..."
-          if [ -z "${{ secrets.SUPABASE_URL }}" ]; then
-            echo "❌ SUPABASE_URL is empty"
-          else
-            echo "✅ SUPABASE_URL is set"
-          fi
-          if [ -z "${{ secrets.SUPABASE_ANON_KEY }}" ]; then
-            echo "❌ SUPABASE_ANON_KEY is empty"
-          else
-            echo "✅ SUPABASE_ANON_KEY is set"
-          fi
-          if [ -z "${{ secrets.SUPABASE_TRACKING_URL }}" ]; then
-            echo "❌ SUPABASE_TRACKING_URL is empty"
-          else
-            echo "✅ SUPABASE_TRACKING_URL is set"
-          fi
-          if [ -z "${{ secrets.SUPABASE_TRACKING_ANON_KEY }}" ]; then
-            echo "❌ SUPABASE_TRACKING_ANON_KEY is empty"
-          else
-            echo "✅ SUPABASE_TRACKING_ANON_KEY is set"
-          fi
+      - name: Lint
+        run: npx oxlint
 
-      - name: Create production environment file
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-          SUPABASE_TRACKING_URL: ${{ secrets.SUPABASE_TRACKING_URL }}
-          SUPABASE_TRACKING_ANON_KEY: ${{ secrets.SUPABASE_TRACKING_ANON_KEY }}
-          GOOGLE_VERIFICATION: ${{ secrets.GOOGLE_SITE_VERIFICATION }}
-          BING_VERIFICATION: ${{ secrets.BING_WEBMASTER_VERIFICATION }}
-        run: |
-          cat > src/environments/environment.prod.ts << EOF
-          export const environment: {
-            production: boolean;
-            aiProvider: 'azure' | 'gemini' | 'openai' | 'openrouter';
-            supabase: { url: string; anonKey: string };
-            supabaseTracking: { url: string; anonKey: string };
-            seo: {
-              googleSiteVerification: string;
-              bingWebmasterVerification: string;
-              cocCocVerification: string;
-              vietnameseKeywordsEnabled: boolean;
-              zaloAppId: string;
-            };
-            analytics: {
-              providers: Array<{
-                type: string;
-                enabled: boolean;
-                config: Record<string, any>;
-              }>;
-            };
-          } = {
-            production: true,
-            aiProvider: 'azure',
-            supabase: {
-              url: '${SUPABASE_URL}',
-              anonKey: '${SUPABASE_ANON_KEY}'
-            },
-            supabaseTracking: {
-              url: '${SUPABASE_TRACKING_URL}',
-              anonKey: '${SUPABASE_TRACKING_ANON_KEY}'
-            },
-            seo: {
-              googleSiteVerification: '${GOOGLE_VERIFICATION}',
-              bingWebmasterVerification: '${BING_VERIFICATION}',
-              cocCocVerification: '',
-              vietnameseKeywordsEnabled: true,
-              zaloAppId: ''
-            },
-            analytics: {
-              providers: [
-                {
-                  type: 'ga4',
-                  enabled: true,
-                  config: {
-                    measurementId: 'G-MZH6Q7FGWX',
-                    debugMode: false,
-                    anonymizeIp: true
-                  }
-                }
-              ]
-            }
-          };
-          EOF
-          # environment.ts is gitignored; the dev/test builds still import it
-          cp src/environments/environment.prod.ts src/environments/environment.ts
-          echo "✅ Created environment.prod.ts"
+      - name: Test
+        run: npx vitest run
 
-      - name: Run unit tests
-        run: npm run test:ci
-
-      # postbuild already runs generate:static
-      - name: Build Angular app
+      - name: Build
         run: npm run build
 
-      - name: Copy CNAME and 404.html to dist
-        run: |
-          cp CNAME ./dist/daily-english/browser/
-          cp public/404.html ./dist/daily-english/browser/
+      - name: Copy CNAME
+        run: cp ../CNAME dist/
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./dist/daily-english/browser
+          path: web/dist
 
   deploy:
     environment:

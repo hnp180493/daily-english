@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import type { Seg } from '../core/types';
 import { onToast } from './press';
 
@@ -39,11 +39,4 @@ export function Choice<T extends string | number>({ label, value, options, onPic
       {options.map(([v, text]) => <button key={v} type="button" aria-pressed={v === value} onClick={() => onPick(v)}>{text}</button>)}
     </div>
   );
-}
-
-export function Rows({ children }: { children: ReactNode }) {
-  return <ul className="rows">{children}</ul>;
-}
-export function RowLink({ href, title, note, children }: { href: string; title: ReactNode; note?: ReactNode; children?: ReactNode }) {
-  return <li><a href={href}><span>{title}{children}</span>{note && <span>{note}</span>}</a></li>;
 }

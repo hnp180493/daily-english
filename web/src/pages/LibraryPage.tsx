@@ -3,9 +3,10 @@ import { FRAME_BY_ID, FRAMES, PASSAGES } from '../content';
 import { dropOwn, ownTexts } from '../core/ownText';
 import { find, passageById, seenCount, sentenceIds, startSession } from '../core/plan';
 import { progress, USABLE_STEP } from '../core/progress';
-import { settings } from '../core/settings';
-import { LEVEL_IDS, LEVELS, type Level, type Passage } from '../core/types';
-import { Choice, RowLink, Rows, Stars } from '../ui/bits';
+import { change, settings } from '../core/settings';
+import { LEVEL_IDS, LEVELS, type Level, type Passage, type Sentence } from '../core/types';
+import { Choice, Stars } from '../ui/bits';
+import { Icon } from '../ui/Icon';
 import { go } from '../ui/nav';
 
 export default function LibraryPage({ tab }: { tab: 'bai' | 'mau' }) {
@@ -13,36 +14,47 @@ export default function LibraryPage({ tab }: { tab: 'bai' | 'mau' }) {
   const p = progress.use();
   const own = ownTexts.use();
   const [level, setLevel] = useState<Level>(st.level || 1);
-  const state = (x: Passage) => {
-    const n = seenCount(x, p);
-    return n === 0 ? `${x.sentences.length} câu` : n < x.sentences.length ? `Dở ${n}/${x.sentences.length}` : 'Đã dịch';
-  };
   return (
-    <main className="col page">
-      <h1>Kho bài</h1>
-      <div className="bar">
+    <main className="page">
+      <header className="head">
+        <h1>Kho bài</h1>
         <Choice label="Xem" value={tab} options={[['bai', 'Bài'], ['mau', 'Mẫu câu']]} onPick={(v) => go(`#/${v}`)} />
         <Choice label="Cấp" value={level} options={LEVEL_IDS.map((l) => [l, LEVELS[l]] as const)} onPick={setLevel} />
-      </div>
-      {level !== st.level && <p className="muted">Bạn đang học cấp {LEVELS[st.level || 1].toLowerCase()}. <button type="button" className="text" onClick={() => settings.set({ ...st, level })}>Chuyển sang cấp {LEVELS[level].toLowerCase()}</button></p>}
+      </header>
+      {level !== st.level && <p className="muted">Bạn đang học cấp {LEVELS[st.level || 1].toLowerCase()}. <button type="button" className="text" onClick={() => change({ level })}>Chuyển sang cấp {LEVELS[level].toLowerCase()}</button></p>}
       {tab === 'bai' ? (
         <>
-          <Rows>{PASSAGES.filter((x) => x.level === level).map((x) => <RowLink key={x.id} href={`#/bai/${x.id}`} title={x.title} note={state(x)} />)}</Rows>
+          <ul className="cards">{PASSAGES.filter((x) => x.level === level).map((x) => <PassageCard key={x.id} x={x} n={seenCount(x, p)} />)}</ul>
           <h2>Đoạn của bạn</h2>
-          <Rows>
-            {own.map((x) => <RowLink key={x.id} href={`#/bai/${x.id}`} title={x.title} note={state(x)} />)}
-            <RowLink href="#/cua-ban" title="Thêm đoạn của bạn" />
-          </Rows>
+          <ul className="cards">
+            {own.map((x) => <PassageCard key={x.id} x={x} n={seenCount(x, p)} />)}
+            <li><a className="card new" href="#/cua-ban"><b><Icon name="add" />Thêm đoạn của bạn</b><span>Tin nhắn, email, chuyện kể: thứ bạn thật sự muốn nói được</span></a></li>
+          </ul>
         </>
       ) : (
-        <Rows>
+        <ul className="cards">
           {FRAMES.filter((f) => f.level === level).map((f) => {
             const c = p.cards[`f:${f.id}`];
-            return <RowLink key={f.id} href={`#/mau/${f.id}`} title={<b lang="en">{f.en}</b>} note={c ? (c.step >= USABLE_STEP ? 'Dùng được' : 'Đang tập') : undefined}><small>{f.vi}</small></RowLink>;
+            return <li key={f.id}><a className="card" href={`#/mau/${f.id}`}><b lang="en">{f.en}</b><span>{f.vi}</span>{c && <small className={c.step >= USABLE_STEP ? 'ok' : undefined}>{c.step >= USABLE_STEP ? 'Dùng được' : 'Đang tập'}</small>}</a></li>;
           })}
-        </Rows>
+        </ul>
       )}
     </main>
+  );
+}
+
+/** A passage by its first words: the title alone says little about what is in it. */
+function PassageCard({ x, n }: { x: Passage; n: number }) {
+  const all = x.sentences.length;
+  return (
+    <li>
+      <a className="card" href={`#/bai/${x.id}`}>
+        <b>{x.title}</b>
+        <span className="start">{x.sentences.map((s) => s.vi).join(' ')}</span>
+        <small className={n === all ? 'ok' : undefined}>{n === 0 ? `${all} câu` : n < all ? `Đã dịch ${n} trên ${all} câu` : 'Đã dịch xong'}</small>
+        {n > 0 && n < all && <i className="meter" aria-hidden="true"><i style={{ width: `${(n / all) * 100}%` }} /></i>}
+      </a>
+    </li>
   );
 }
 
@@ -62,14 +74,18 @@ export function PassagePage({ id }: { id: string }) {
     go('#/bai');
   };
   return (
-    <main className="col page">
-      <p className="muted"><a href="#/bai">Kho bài</a>{x.own ? '' : `, cấp ${LEVELS[x.level].toLowerCase()}`}</p>
-      <h1>{x.title}</h1>
-      <p className="read">{x.sentences.map((s) => s.vi).join(' ')}</p>
-      <button type="button" className="go" onClick={start}>{done ? 'Dịch lại bài này' : `Dịch cả bài, ${x.sentences.length} câu`}</button>
-      {frames.length > 0 && <><h2>Mẫu câu trong bài</h2><Rows>{frames.map((f) => <RowLink key={f.id} href={`#/mau/${f.id}`} title={<b lang="en">{f.en}</b>} note={f.vi} />)}</Rows></>}
-      {done && <details><summary>Xem câu mẫu</summary><Rows>{x.sentences.map((s) => <li key={s.vi} className="pair"><span>{s.vi}</span><span lang="en">{s.model}</span></li>)}</Rows></details>}
-      {x.own && <div className="links"><button type="button" onClick={drop}>Xóa đoạn này</button></div>}
+    <main className="page">
+      <p className="path"><a href="#/bai">Kho bài</a>{x.own ? '' : `, cấp ${LEVELS[x.level].toLowerCase()}`}</p>
+      <div className={frames.length ? 'two' : undefined}>
+        <section>
+          <h1>{x.title}</h1>
+          <p className="read">{x.sentences.map((s) => s.vi).join(' ')}</p>
+          <div className="job-go"><button type="button" className="go" onClick={start}>{done ? 'Dịch lại bài này' : `Dịch cả bài, ${x.sentences.length} câu`}<Icon name="next" /></button></div>
+          {done && <details><summary>Xem câu mẫu</summary><Pairs list={x.sentences} /></details>}
+          {x.own && <div className="links"><button type="button" onClick={drop}>Xóa đoạn này</button></div>}
+        </section>
+        {frames.length > 0 && <section className="panel"><h2>Mẫu câu trong bài</h2><ul className="rows">{frames.map((f) => <li key={f.id}><a href={`#/mau/${f.id}`}><b lang="en">{f.en}</b><small>{f.vi}</small></a></li>)}</ul></section>}
+      </div>
     </main>
   );
 }
@@ -85,17 +101,25 @@ export function FramePage({ id }: { id: string }) {
     go('#/dich');
   };
   return (
-    <main className="col page">
-      <p className="muted"><a href="#/mau">Mẫu câu</a>, cấp {LEVELS[f.level].toLowerCase()}</p>
-      <h1 lang="en">{f.en}</h1>
-      <p className="read">{f.vi}</p>
-      <p className="muted"><Stars text={f.note} /></p>
-      <button type="button" className="go" onClick={start}>Tập {drills.length} câu ngắn</button>
-      {met.length > 0 && <><h2>Câu bạn đã gặp</h2><Rows>{met.map((s) => <li key={s.vi} className="pair"><span>{s.vi}</span><span lang="en">{s.model}</span></li>)}</Rows></>}
+    <main className="page">
+      <p className="path"><a href="#/mau">Mẫu câu</a>, cấp {LEVELS[f.level].toLowerCase()}</p>
+      <div className={met.length ? 'two' : undefined}>
+        <section>
+          <h1 className="say" lang="en">{f.en}</h1>
+          <p className="read">{f.vi}</p>
+          <p className="lead"><Stars text={f.note} /></p>
+          <div className="job-go"><button type="button" className="go" onClick={start}>Tập {drills.length} câu ngắn<Icon name="next" /></button></div>
+        </section>
+        {met.length > 0 && <section className="panel"><h2>Câu bạn đã gặp</h2><Pairs list={met} /></section>}
+      </div>
     </main>
   );
 }
 
+function Pairs({ list }: { list: readonly Sentence[] }) {
+  return <ul className="rows">{list.map((s) => <li key={s.vi} className="pair"><span>{s.vi}</span><span className="en" lang="en">{s.model}</span></li>)}</ul>;
+}
+
 function Missing() {
-  return <main className="col page"><h1>Không thấy trang này</h1><p className="muted">Có thể nó đã bị xóa.</p><a className="go" href="#/bai">Về Kho bài</a></main>;
+  return <main className="page alone"><h1>Không thấy trang này</h1><p className="lead">Có thể nó đã bị xóa.</p><a className="go" href="#/bai">Về Kho bài</a></main>;
 }

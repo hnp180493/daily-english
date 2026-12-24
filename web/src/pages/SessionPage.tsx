@@ -1,14 +1,16 @@
 // One Vietnamese sentence, one answer. The first grade of a sentence is the one that counts.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useAiStatus } from '../core/ai';
 import { gradeWithAi } from '../core/aiGrade';
 import { gradeLocally, sameWords } from '../core/grade';
 import { find, session, type Entry, type Found, type Session } from '../core/plan';
 import { dayOf, daysBetween, progress, record } from '../core/progress';
 import { hush, say } from '../core/say';
-import { TOPICS, type Grade } from '../core/types';
-import { Marked, Rows, Stars } from '../ui/bits';
+import { TOPICS, type Grade, type Passage } from '../core/types';
+import { Marked, Stars } from '../ui/bits';
+import { Icon, type IconName } from '../ui/Icon';
 import { go } from '../ui/nav';
+import { PassageText } from '../ui/PassageText';
 import { moved, toast, tooSoon } from '../ui/press';
 
 /** Writes what a sentence ended as and goes to the next one. */
@@ -36,6 +38,13 @@ export default function SessionPage() {
   return s.i >= s.items.length ? <End s={s} /> : <One key={s.i} s={s} f={find(s.items[s.i])!} />;
 }
 
+/** What of a passage stands in English by now: graded in this session, or on another day and not asked again here. */
+const inEnglish = (s: Session, passage: Passage, seen: Record<string, unknown>) => (k: number): boolean => {
+  const id = `s:${passage.id}:${k}`;
+  const at = s.items.indexOf(id);
+  return at < 0 ? !!seen[id] : at < s.i;
+};
+
 type Step = 'ask' | 'checking' | 'done' | 'skipped';
 
 function One({ s, f }: { s: Session; f: Found }) {
@@ -52,7 +61,7 @@ function One({ s, f }: { s: Session; f: Found }) {
   const redo = !!entry;
   const [again, setAgain] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
-  const main = useRef<HTMLElement>(null);
+  const page = useRef<HTMLDivElement>(null);
   const shown = useRef(0);
   const think = useRef<number | undefined>(undefined);
   const asking = useRef<AbortController | null>(null);
@@ -74,7 +83,7 @@ function One({ s, f }: { s: Session; f: Found }) {
       const a = box.current;
       a?.focus();
       a?.setSelectionRange(a.value.length, a.value.length);
-    } else if (step !== 'checking') main.current?.querySelector<HTMLElement>('.dock button')?.focus({ preventScroll: true });
+    } else if (step !== 'checking') (page.current?.querySelector<HTMLElement>('.dock .go') ?? page.current?.querySelector<HTMLElement>('.dock button'))?.focus({ preventScroll: true });
   }, [step]);
   useEffect(() => () => asking.current?.abort(), []);
 
@@ -141,11 +150,19 @@ function One({ s, f }: { s: Session; f: Found }) {
   };
   const speak = (t: string) => say(t) || toast('Trình duyệt này không đọc được.');
 
-  const top = (
-    <div className="col top">
-      <a className="x" href={s.back}>Thoát</a>
-      <div className="ticks" aria-hidden="true">{s.items.map((id, k) => <i key={id} className={k < s.i || (k === s.i && entry) ? 'on' : ''} />)}</div>
-      <span className="muted">{s.i + 1}/{s.items.length}</span>
+  const seen = progress.get().seen;
+  const screen = (work: ReactNode, dock: ReactNode) => (
+    <div className={f.passage ? 'sess has-side' : 'sess'} ref={page}>
+      <header className="top">
+        <a className="x" href={s.back} aria-label={`Thoát ${s.title}`}><Icon name="close" size={22} /><span className="cut">{s.title}</span></a>
+        <div className="ticks" aria-hidden="true">{s.items.map((id, k) => <i key={id} className={k < s.i || (k === s.i && entry) ? 'on' : k === s.i ? 'at' : ''} />)}</div>
+        <span className="muted count">{s.i + 1}/{s.items.length}</span>
+      </header>
+      <main className="body">
+        <div className="work">{work}</div>
+        {f.passage && <aside className="beside" aria-label="Cả đoạn"><h2>{f.passage.title}</h2><PassageText passage={f.passage} english={inEnglish(s, f.passage, seen)} now={(k) => k === f.index} /></aside>}
+      </main>
+      <div className="dock"><div className="dock-in">{dock}</div></div>
     </div>
   );
 
@@ -153,14 +170,11 @@ function One({ s, f }: { s: Session; f: Found }) {
     const before = f.passage && f.index > 0 ? f.passage.sentences[f.index - 1].vi : '';
     const hintList = q.hints.filter(Boolean);
     const busy = step === 'checking';
-    return (
+    return screen(
       <>
-        {top}
-        <main className="col body sess" ref={main}>
-          <div>
             {all && f.passage
               ? <p className="para">{f.passage.sentences.map((x, k) => <span key={k}>{k === f.index ? <b>{x.vi}</b> : x.vi} </span>)}</p>
-              : <><p className="before">{f.short ? 'Câu ngắn, gõ nhanh' : before}</p><h1 className="vi">{q.vi}</h1></>}
+              : <><p className={f.short ? 'before' : 'before narrow-only'}>{f.short ? 'Câu ngắn, gõ nhanh' : before}</p><h1 className="say">{q.vi}</h1></>}
             <textarea ref={box} className="ans" rows={1} lang="en" spellCheck={false} autoCapitalize="sentences" autoComplete="off" autoCorrect="off" enterKeyHint="done" maxLength={400}
               aria-label="Bản dịch tiếng Anh" placeholder={again ? 'Dịch lại, không nhìn câu sửa' : 'Dịch sang tiếng Anh'} value={text} readOnly={busy}
               onChange={(e) => type(e.target.value)} onSelect={caret}
@@ -171,23 +185,20 @@ function One({ s, f }: { s: Session; f: Found }) {
               }} />
             <p className="note" role="status">{busy ? 'AI đang chấm…' : note}</p>
             <div className="links">
-              {hints < hintList.length && <button type="button" onClick={() => { setHints(hints + 1); setNote(''); }}>{hints ? 'Gợi ý thêm' : 'Gợi ý'}</button>}
-              {f.passage && <button type="button" onClick={() => setAll(!all)}>{all ? 'Thu gọn đoạn văn' : 'Xem cả đoạn'}</button>}
+              {hints < hintList.length && <button type="button" onClick={() => { setHints(hints + 1); setNote(''); }}><Icon name="hint" size={18} />{hints ? 'Gợi ý thêm' : 'Gợi ý'}</button>}
+              {f.passage && <button type="button" className="narrow-only" onClick={() => setAll(!all)}>{all ? 'Thu gọn đoạn văn' : 'Xem cả đoạn'}</button>}
             </div>
             {hints > 0 && <div className="hint">{hintList.slice(0, hints).map((h) => <p key={h}><Stars text={h} /></p>)}</div>}
-          </div>
-          <div className="fill" />
-          <div className="dock">
-            <button type="button" className="go" aria-disabled={busy} onClick={(e) => !busy && !tooSoon(e.detail) && void check()}>{busy ? 'Đang chấm…' : 'Kiểm tra'}</button>
-            <button type="button" className="key" onClick={(e) => !tooSoon(e.detail) && (asking.current?.abort(), skip())}>Bỏ qua</button>
-          </div>
-        </main>
-      </>
+      </>,
+      <>
+        <button type="button" className="key" onClick={(e) => !tooSoon(e.detail) && (asking.current?.abort(), skip())}>Bỏ qua</button>
+        <button type="button" className="go" aria-disabled={busy} onClick={(e) => !busy && !tooSoon(e.detail) && void check()}>{busy ? 'Đang chấm…' : 'Kiểm tra'}</button>
+      </>,
     );
   }
 
-  const goBtn = (l: string, f2: () => void) => <button type="button" className="go" aria-describedby="verdict" onClick={(e) => !tooSoon(e.detail) && f2()}>{l}</button>;
-  const key = (l: string, f2: () => void) => <button type="button" className="key" onClick={(e) => !tooSoon(e.detail) && f2()}>{l}</button>;
+  const goBtn = (l: string, f2: () => void, icon: IconName = 'next') => <button type="button" className="go" aria-describedby="verdict" onClick={(e) => !tooSoon(e.detail) && f2()}>{l}<Icon name={icon} /></button>;
+  const key = (l: string, f2: () => void, icon?: IconName) => <button type="button" className="key" onClick={(e) => !tooSoon(e.detail) && f2()}>{icon && <Icon name={icon} />}{l}</button>;
   const head = (t: string, sub = '', c = '') => <h2 className={`verdict ${c}`} id="verdict"><span>{t}</span>{sub && <small>{sub}</small>}</h2>;
   const typed = text.trim();
   const frame = f.frame && (
@@ -200,7 +211,7 @@ function One({ s, f }: { s: Session; f: Found }) {
   let dock;
   if (step === 'skipped' || !grade) {
     mid = <>{head('Câu này bạn bỏ qua', 'Xem câu mẫu, lần ôn tới dịch lại.')}<p className="fix" lang="en">{q.model}</p>{frame}</>;
-    dock = <>{goBtn(nextLabel, next)}{key('Nghe', () => speak(q.model))}</>;
+    dock = <>{key('Nghe', () => speak(q.model), 'say')}{goBtn(nextLabel, next)}</>;
   } else if (grade.verdict === 'ok') {
     const same = sameWords(typed, q.model);
     mid = (
@@ -211,7 +222,7 @@ function One({ s, f }: { s: Session; f: Found }) {
         {frame}
       </>
     );
-    dock = <>{goBtn(nextLabel, next)}{key('Nghe', () => speak(typed))}</>;
+    dock = <>{key('Nghe', () => speak(typed), 'say')}{goBtn(nextLabel, next)}</>;
   } else if (grade.verdict === 'bad') {
     mid = (
       <>
@@ -225,24 +236,15 @@ function One({ s, f }: { s: Session; f: Found }) {
     );
     dock = (
       <>
-        {mine ? goBtn(nextLabel, next) : (entry?.misses ?? 0) > 1 ? <>{goBtn(nextLabel, next)}{key('Dịch lại', tryAgain)}</> : <>{goBtn('Dịch lại', tryAgain)}{key(nextLabel, next)}</>}
-        {key('Nghe', () => speak(fixed))}
+        {key('Nghe', () => speak(fixed), 'say')}
+        {mine ? goBtn(nextLabel, next) : (entry?.misses ?? 0) > 1 ? <>{key('Dịch lại', tryAgain)}{goBtn(nextLabel, next)}</> : <>{key(nextLabel, next)}{goBtn('Dịch lại', tryAgain, 'again')}</>}
       </>
     );
   } else {
     mid = <>{head(grade.head, grade.sub)}<Marked segs={grade.segs} />{!sameWords(fixed, q.model) && model('Câu mẫu')}{frame}</>;
     dock = <>{key('Mình dịch đúng', () => judge(true))}{key('Mình dịch sai', () => judge(false))}</>;
   }
-  return (
-    <>
-      {top}
-      <main className="col body sess" ref={main}>
-        <div><h1 className="vi small">{q.vi}</h1>{mid}</div>
-        <div className="fill" />
-        <div className="dock">{dock}</div>
-      </main>
-    </>
-  );
+  return screen(<><h1 className="asked">{q.vi}</h1>{mid}</>, dock);
 }
 
 function End({ s }: { s: Session }) {
@@ -266,12 +268,18 @@ function End({ s }: { s: Session }) {
   // when the first of these comes back: a sentence as itself, a short one through its structure
   const dues = rows.flatMap((r) => p.cards[r.id.startsWith('f:') ? r.id.split(':').slice(0, 2).join(':') : r.id]?.due ?? []).filter((d) => d > day).sort();
   const wait = dues.length ? daysBetween(day, dues[0]) : 0;
+  const passages = [...new Set(s.items.flatMap((id) => find(id)?.passage ?? []))].slice(0, 2);
   return (
-    <main className="col home fin">
-      <h1>{ok === n ? `Đúng cả ${n} câu ngay lần đầu` : ok ? `${ok} trên ${n} câu đúng ngay lần đầu` : 'Chưa có câu nào đúng ngay lần đầu'}</h1>
-      <p className="muted">{rows.length && wait ? `${wait === 1 ? 'Từ ngày mai' : `Sau ${wait} ngày`}, mấy câu dưới đây bắt đầu quay lại.` : 'Mẫu câu vừa gặp sẽ quay lại trong câu khác, để bạn nhớ lâu.'}</p>
-      <a className="go" ref={button} href={s.back} onClick={() => session.set(null)}>Xong</a>
-      {rows.length > 0 && <Rows>{rows.map((r) => <li key={r.id}><span>{r.vi}</span><span>{r.why}</span></li>)}</Rows>}
+    <main className="page fin">
+      <div className={passages.length ? 'two' : undefined}>
+        <section>
+          <h1>{ok === n ? `Đúng cả ${n} câu ngay lần đầu` : ok ? `${ok} trên ${n} câu đúng ngay lần đầu` : 'Chưa có câu nào đúng ngay lần đầu'}</h1>
+          <p className="lead">{rows.length && wait ? `${wait === 1 ? 'Từ ngày mai' : `Sau ${wait} ngày`}, mấy câu dưới đây bắt đầu quay lại.` : 'Mẫu câu vừa gặp sẽ quay lại trong câu khác, để bạn nhớ lâu.'}</p>
+          <div className="job-go"><a className="go" ref={button} href={s.back} onClick={() => session.set(null)}>Xong</a></div>
+          {rows.length > 0 && <ul className="rows gap">{rows.map((r) => <li key={r.id}><b>{r.vi}</b><small>{r.why}</small></li>)}</ul>}
+        </section>
+        {passages.length > 0 && <section className="panel">{passages.map((x) => <div key={x.id}><h2>{x.title}</h2><PassageText passage={x} english={inEnglish(s, x, p.seen)} now={() => false} /></div>)}</section>}
+      </div>
     </main>
   );
 }

@@ -12,6 +12,14 @@ export function AccountMark() {
   return <a className="who" href="#/cai-dat" aria-label={`Tài khoản ${a.name || a.email}`} title={a.email}>{letter}</a>;
 }
 
+/** The same at the foot of the sidebar, in words. */
+export function AccountRow() {
+  const a = useAccount();
+  if (a.state === 'none') return null;
+  if (a.state === 'out' || a.state === 'ended' || a.state === 'entering') return <AccountMark />;
+  return <a href="#/cai-dat" title={a.email}><span className="cut">{a.name || a.email}</span></a>;
+}
+
 const clock = (t: number) => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 export function AccountRows() {
   const a = useAccount();

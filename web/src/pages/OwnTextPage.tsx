@@ -35,9 +35,9 @@ export default function OwnTextPage() {
     }
   }
   return (
-    <main className="col page">
+    <main className={ai ? 'page narrow' : 'page alone'}>
       <h1>Dịch đoạn của bạn</h1>
-      <p className="muted">Dán vài câu bạn thật sự muốn nói được: tin nhắn, email, chuyện kể. App tách từng câu, AI soạn câu mẫu.</p>
+      <p className="lead">Dán vài câu bạn thật sự muốn nói được: tin nhắn, email, chuyện kể. App tách từng câu, AI soạn câu mẫu.</p>
       {ai ? (
         <>
           <textarea className="paste" rows={7} maxLength={OWN_MAX_CHARS} aria-label="Đoạn tiếng Việt" placeholder="Hôm nay mình…" value={text} onChange={(e) => { draft.set(e.target.value); setError(''); }} />
@@ -45,7 +45,7 @@ export default function OwnTextPage() {
           <button type="button" className="go" aria-disabled={busy} onClick={() => void make()}>{busy ? 'AI đang soạn…' : 'Soạn câu để dịch'}</button>
         </>
       ) : (
-        <><p>Phần này cần AI, mà app chưa có key nào.</p><a className="go" href="#/cai-dat">Thêm key AI</a></>
+        <><p className="tip">Phần này cần AI soạn câu mẫu, mà app chưa có key nào. Key Gemini lấy miễn phí, dán một lần là xong.</p><a className="go" href="#/cai-dat">Thêm key AI</a></>
       )}
     </main>
   );

@@ -12,3 +12,10 @@ Dịch câu tiếng Việt đời thường sang tiếng Anh, để các mẫu c
 - `src/core/progress.ts`, `plan.ts`: lịch ôn và buổi học mỗi ngày (hàm thuần, có test).
 - `src/core/ai/` và `src/core/cloud/auth.ts`: chép từ Nghe Nối Âm bằng `scripts/pull-shared.mjs`. Sửa ở bên đó, đừng sửa ở đây. Key AI nằm ở `nghe-noi-am-device:ai-config`, dùng chung với Nghe Nối Âm khi hai app cùng địa chỉ.
 - Dữ liệu của app nằm ở localStorage, tiền tố `dich-cau:`. Đăng nhập Google thì nó đi theo người học (`src/core/cloud/account.ts`): một dòng trong bảng `daily_english_sync` của Supabase (`supabase-migrations/20-create-daily-english-sync.sql`), gộp hai máy bằng `src/core/merge.ts`. Địa chỉ và publishable key lấy từ `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` lúc build (`.env.local`); không có thì app không hiện phần tài khoản. Giao diện sáng tối, buổi đang dịch dở và key AI ở lại từng máy.
+- `src/ui/Shell.tsx`: menu (thanh bên trái trên máy tính, thanh trên và tab dưới trên điện thoại) và lối sang English Listening. Màu, cỡ chữ, bo góc trong `src/index.css` lấy theo Nghe Nối Âm để hai app cùng một nhà. Từ 1700px trở lên, `--wide` phóng cả cột cho màn hình rộng.
+
+## Thay cho trang cũ
+
+- `.github/workflows/deploy.yml` ở gốc repo build thư mục này (key từ secrets `SUPABASE_URL`, `SUPABASE_ANON_KEY`), không build bản Angular trong `src/` nữa.
+- `scripts/old-links.txt`: các địa chỉ của trang cũ. Lúc build, `old-links.mjs` tạo cho mỗi cái một trang nhỏ dẫn về trang chủ; địa chỉ lạ khác thì `public/404.html` dẫn về. Không bao giờ tạo gì dưới `/english-listening/`: repo khác phục vụ nó.
+- `public/ngsw-worker.js`: gỡ service worker của trang cũ khỏi máy người học. Đừng xóa file này.
