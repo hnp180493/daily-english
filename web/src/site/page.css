@@ -1,0 +1,35 @@
+/* What the static pages need on top of the app's own stylesheet, which they load (site/index.ts). Inlined in each page. */
+.site-top,.site-end{max-width:1120px;margin-inline:auto;zoom:var(--wide)}
+.site-top{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;margin-bottom:32px}
+.site-top>a:last-child:not(.brand){display:inline-flex;align-items:center;min-height:44px;font-size:15px;font-weight:500;text-decoration:none}
+.site-top>a:last-child:hover{text-decoration:underline}
+.site-end{margin-top:64px;padding-top:22px;border-top:1px solid var(--border);color:var(--text-muted);font-size:15px}
+.site-end p+p{margin-top:6px}
+.stage.site{padding:14px var(--pad) 48px}
+.site h2{font-size:22px;letter-spacing:-.018em}
+.site .page section{margin-top:44px}
+.site .job-go{gap:12px 20px}
+.site .rows{margin-top:8px}
+.site .pair{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center}
+.site .pair .en{font-size:19px;line-height:1.5;font-weight:500}
+.site .pair small{grid-column:1}
+.site .pair small a{display:inline;margin:0;padding:0;text-decoration:underline}
+.site .pair mark{padding:1px 5px;margin-inline:-2px;border-radius:7px;background:color-mix(in srgb,light-dark(var(--go),var(--accent)) 34%,transparent);color:inherit;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.hear{grid-column:2;grid-row:1/span 2;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:12px;background:none;color:var(--warn)}
+.hear:hover{background:var(--key)}.hear[hidden]{display:none}
+.site .wrongs>li{padding:16px 0}
+.site .wrongs .why{margin-top:6px;font-size:16px}
+.site h2+.muted{margin-top:4px}
+.jump{display:flex;flex-wrap:wrap;gap:0 22px;margin-top:18px;font-size:15px}
+.jump a{display:inline-flex;align-items:center;min-height:40px;color:var(--text-muted)}.jump a:hover{color:var(--text)}
+.site .group{scroll-margin-top:20px}
+@media (min-width:900px){
+  .stage.site{padding:24px var(--pad) 56px}
+  .site-top{margin-bottom:44px}
+}
+@media (min-width:1080px){
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 72px;align-items:start}
+  .cols>*{min-width:0}
+  .group .rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:72px}
+  .group .rows>li:nth-child(2){border-top:0}
+}
