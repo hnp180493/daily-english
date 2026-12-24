@@ -78,7 +78,7 @@ describe('grading the first passage without AI', () => {
   it('finds both usual mistakes and marks them in the learner\'s own words', () => {
     const g = gradeLocally(s, 'I wake up late this morning because I forgot setting my alarm.');
     expect(g).toMatchObject({ verdict: 'bad', head: 'Đúng ý, sai 2 chỗ', sure: true });
-    expect(g.segs).toEqual([{ same: 'I' }, { wrong: 'wake up', right: 'woke up' }, { same: 'late this morning because I' }, { wrong: 'forgot setting', right: 'forgot to set' }, { same: 'my alarm.' }]);
+    expect(g.segs).toEqual([{ same: 'I' }, { wrong: 'wake', right: 'woke' }, { same: 'up late this morning because I forgot' }, { wrong: 'setting', right: 'to set' }, { same: 'my alarm.' }]);
   });
   it('says it is not sure about anything else', () => {
     expect(gradeLocally(s, 'My alarm was not on so I got up late.')).toMatchObject({ verdict: 'unsure', sure: false });

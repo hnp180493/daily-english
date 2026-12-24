@@ -43,6 +43,13 @@ it('a known mistake beside something unknown is told, and the rest is not vouche
   expect(gradeLocally(s, 'I am working at my home since two years')).toMatchObject({ verdict: 'bad', sure: false, head: 'Có ít nhất 2 chỗ sai' });
 });
 
+it('strikes out only the words that are wrong', () => {
+  const s = PASSAGES.find((p) => p.id === 'dong-y-mua-nha')!.sentences[0];
+  expect(gradeLocally(s, 'If we borrowed a little more back then, we will have a house now').segs).toEqual([
+    { same: 'If we' }, { wrong: '', right: 'had' }, { same: 'borrowed a little more back then,' }, { wrong: 'we will', right: "we'd" }, { same: 'have a house now' },
+  ]);
+});
+
 describe('the AI answer', () => {
   it('right, or a correction that changes nothing, is right', () => {
     expect(fromAi('I left.', { right: true, corrected: 'I left.', mistakes: [] }).verdict).toBe('ok');

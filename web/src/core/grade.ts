@@ -59,6 +59,21 @@ export function diffWords(typed: string, right: string): Seg[] {
   }
   return join(out);
 }
+/** Words at either end of a correction that were right already are not struck out: "If we borrowed" only lacks "had". */
+function trimmed(segs: Seg[]): Seg[] {
+  return join(segs.flatMap((s): Seg[] => {
+    if ('same' in s) return [s];
+    const a = splitWords(s.wrong);
+    const b = splitWords(s.right);
+    const alike = (x?: string, y?: string) => !!x && !!y && !!bare(x) && bare(x) === bare(y);
+    let head = 0;
+    while (alike(a[head], b[head])) head++;
+    let end = 0;
+    while (end < Math.min(a.length, b.length) - head && alike(a[a.length - 1 - end], b[b.length - 1 - end])) end++;
+    const part = (from: number, to: number): Seg[] => (to > from ? [{ same: b.slice(from, to).join(' ') }] : []);
+    return [...part(0, head), { wrong: a.slice(head, a.length - end).join(' '), right: b.slice(head, b.length - end).join(' ') }, ...part(b.length - end, b.length)].filter((x) => 'same' in x || x.wrong || x.right);
+  }));
+}
 export const rightText = (segs: readonly Seg[]): string => segs.map((s) => ('same' in s ? s.same : s.right)).filter(Boolean).join(' ');
 
 /** How many words apart, small sentences: rows of the usual edit distance. */
@@ -156,7 +171,7 @@ export function gradeLocally(s: Gradable, text: string): Grade & { sure: boolean
       verdict: 'bad',
       head: known.whole ? `Đúng ý, ${countText(n).toLowerCase()}` : `Có ít nhất ${n} chỗ sai`,
       ...(known.whole ? {} : { sub: 'Phần còn lại app chưa chắc. Bạn so thêm với câu mẫu nha.' }),
-      segs: known.segs,
+      segs: trimmed(known.segs),
       mistakes: known.mistakes,
       sure: known.whole,
     };
