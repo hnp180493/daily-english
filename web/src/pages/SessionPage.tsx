@@ -8,7 +8,7 @@ import { find, leave, lesson, session, type Entry, type Found, type Session } fr
 import { dayOf, daysBetween, progress } from '../core/progress';
 import { hush, say } from '../core/say';
 import { TOPICS, type Grade, type Passage } from '../core/types';
-import { Marked, Points, Sample, Stars } from '../ui/bits';
+import { Label, Marked, Points, Sample, Stars, Thinking } from '../ui/bits';
 import { Icon, type IconName } from '../ui/Icon';
 import { openLesson, passagesOf } from '../ui/lessonView';
 import { go } from '../ui/nav';
@@ -197,16 +197,16 @@ function One({ s, f }: { s: Session; f: Found }) {
                 e.preventDefault();
                 if (!e.repeat && !tooSoon()) void check();
               }} />
-            <p className="note" role="status">{busy ? 'AI đang chấm…' : note}</p>
-            <div className="links">
+            <p className="note" role="status">{busy ? <Thinking line="AI đang đọc câu của bạn" late="Lâu hơn thường lệ, bạn chờ chút nha" /> : note}</p>
+            {!busy && <div className="links">
               {hints < hintList.length && <button type="button" onClick={() => { setHints(hints + 1); setNote(''); }}><Icon name="hint" size={18} />{hints ? 'Gợi ý thêm' : 'Gợi ý'}</button>}
               {f.passage && <button type="button" className="narrow-only" onClick={() => setAll(!all)}>{all ? 'Thu gọn đoạn văn' : 'Xem cả đoạn'}</button>}
-            </div>
+            </div>}
             {hints > 0 && <div className="hint">{hintList.slice(0, hints).map((h) => <p key={h}><Stars text={h} /></p>)}</div>}
       </>,
       <>
         <button type="button" className="key" onClick={(e) => !tooSoon(e.detail) && (asking.current?.abort(), skip())}>Bỏ qua</button>
-        <button type="button" className="go" aria-disabled={busy} onClick={(e) => !busy && !tooSoon(e.detail) && void check()}>{busy ? 'Đang chấm…' : 'Kiểm tra'}</button>
+        <button type="button" className="go" aria-disabled={busy} onClick={(e) => !busy && !tooSoon(e.detail) && void check()}><Label busy={busy}>Kiểm tra</Label></button>
       </>,
     );
   }

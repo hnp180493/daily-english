@@ -6,7 +6,7 @@ import { applyTheme, change, PER_DAY, settings, type Theme } from '../core/setti
 import { isObject } from '../core/store';
 import { LEVEL_IDS, LEVELS } from '../core/types';
 import { AccountRows } from '../ui/Account';
-import { Choice } from '../ui/bits';
+import { Choice, Label } from '../ui/bits';
 import { toast } from '../ui/press';
 
 export default function SettingsPage() {
@@ -94,7 +94,7 @@ function AddKey({ done }: { done: () => void }) {
     if (d.requiresKey && !key.trim()) return setNote('Bạn chưa dán key.');
     const p = { ...createProviderConfig(kind), apiKey: key.trim(), model: model.trim() || d.model, ...(d.requiresBaseUrl ? { baseUrl: base.trim() || d.baseUrl } : {}) };
     setBusy(true);
-    setNote('Đang thử key…');
+    setNote('Đang gọi thử một câu…');
     const r = await testProvider(p);
     setBusy(false);
     if (!r.ok) return setNote(r.message);
@@ -110,7 +110,7 @@ function AddKey({ done }: { done: () => void }) {
       <label>Key<input type="password" autoComplete="off" value={key} onChange={(e) => { setKey(e.target.value); setNote(''); }} /></label>
       <label>Model<input value={model} placeholder={d.model || 'tên model'} onChange={(e) => setModel(e.target.value)} /></label>
       <p className="note" role="status">{note || (key && keyLooksWrong(kind, key) ? d.keyHint : '')}</p>
-      <button type="submit" className="go" aria-disabled={busy}>{busy ? 'Đang thử…' : 'Thêm key'}</button>
+      <button type="submit" className="go" aria-disabled={busy}><Label busy={busy}>Thêm key</Label></button>
       {d.keyUrl && <div className="links"><a href={d.keyUrl} target="_blank" rel="noreferrer">Lấy key {d.label}</a></div>}
     </form>
   );
