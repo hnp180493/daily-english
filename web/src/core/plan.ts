@@ -1,7 +1,7 @@
 // Which sentences a session has, and in what order.
 import { FRAME_BY_ID, PASSAGES } from '../content';
 import { ownTexts } from './ownText';
-import { dayOf, dueIds, type Day, type Progress } from './progress';
+import { dayOf, dueIds, progress, record, type Day, type Progress } from './progress';
 import { isObject, stored } from './store';
 import type { Frame, Level, Passage, Sentence, Topic } from './types';
 
@@ -40,11 +40,37 @@ export function drillOf(frame: Frame, p: Progress): string {
   return ids.reduce((a, b) => ((p.seen[b]?.day ?? '') < (p.seen[a]?.day ?? '') ? b : a));
 }
 
-export const seenCount = (passage: Passage, p: Progress): number => sentenceIds(passage).filter((id) => p.seen[id]).length;
-/** The passage the learner is in: the first unfinished one of the level, then of the harder levels, then of the easier ones. */
+export interface Lesson {
+  state: 'new' | 'half' | 'done';
+  /** Sentences, how many were translated, how many of those were right the last time. */
+  all: number;
+  seen: number;
+  ok: number;
+  /** Sentences not translated yet. */
+  left: string[];
+  /** When one of its sentences was last graded. */
+  at: number;
+}
+/** Where the learner stands in a passage. */
+export function lesson(x: Passage, p: Progress): Lesson {
+  const ids = sentenceIds(x);
+  const met = ids.flatMap((id) => p.seen[id] ?? []);
+  return { state: !met.length ? 'new' : met.length < ids.length ? 'half' : 'done', all: ids.length, seen: met.length, ok: met.filter((s) => s.ok).length, left: ids.filter((id) => !p.seen[id]), at: Math.max(0, ...met.map((s) => s.at)) };
+}
+export function levelLessons(level: Level, p: Progress): { all: number; done: number; half: number } {
+  const states = PASSAGES.filter((x) => x.level === level).map((x) => lesson(x, p).state);
+  return { all: states.length, done: states.filter((s) => s === 'done').length, half: states.filter((s) => s === 'half').length };
+}
+
+/**
+ * The passage the learner is in: of the level, then of the harder levels, then of the easier ones. The one left halfway
+ * last (the learner may have picked it) comes before the first one not begun.
+ */
 export function currentPassage(level: Level, p: Progress): Passage | null {
-  const open = PASSAGES.filter((x) => seenCount(x, p) < x.sentences.length);
-  return open.find((x) => x.level === level) ?? open.find((x) => x.level > level) ?? open[0] ?? null;
+  const open = PASSAGES.map((x) => ({ x, ...lesson(x, p) })).filter((o) => o.left.length);
+  const first = open.find((o) => o.x.level === level) ?? open.find((o) => o.x.level > level) ?? open[0];
+  if (!first) return null;
+  return open.filter((o) => o.x.level === first.x.level && o.state === 'half').sort((a, b) => b.at - a.at)[0]?.x ?? first.x;
 }
 
 /** Reviews in a day's session; more of them once they pile up. */
@@ -110,7 +136,31 @@ export const session = stored<Session | null>('session', (raw) => {
   if (!items.length || items.length !== raw.items.length || !(i >= 0 && i <= items.length) || items.some((id) => !find(id))) return null;
   return { title: String(raw.title ?? ''), back: String(raw.back ?? '#/'), items, i, log: items.map((_, k) => (isObject((raw.log as unknown[])[k]) ? ((raw.log as unknown[])[k] as Entry) : null)), text: typeof raw.text === 'string' ? raw.text : '' };
 });
+/** Writes what the sentence on screen ended as and goes to the next one. */
+export function leave(s: Session): void {
+  const e = s.log[s.i];
+  const f = find(s.items[s.i]);
+  if (e && f) progress.set(record(progress.get(), { id: f.id, ok: e.ok, hint: e.hint, mine: e.mine, think: e.think, topics: e.topics, frame: f.sentence.frame }, dayOf()));
+  session.set({ ...s, i: s.i + 1, text: '' });
+}
+/** A session left right after a sentence was graded: that grade counts, the learner saw the answer. */
+export function settleOpen(): void {
+  const open = session.get();
+  if (open?.log[open.i]) leave(open);
+}
+/** A session somebody only looked into: nothing typed, nothing graded. */
+export const untouched = (s: Session): boolean => s.i === 0 && !s.log[0] && !s.text.trim();
 export function startSession(title: string, back: string, items: string[]): void {
+  settleOpen();
   session.set({ title, back, items: [...new Set(items)], i: 0, log: items.map(() => null), text: '' });
 }
 
+/** Opens a passage where the learner left it, with what was already typed; a finished one starts over. */
+export function startLesson(x: Passage, over = false): void {
+  settleOpen();
+  const back = `#/bai/${x.id}`;
+  const open = session.get();
+  const { left } = lesson(x, progress.get());
+  if (!over && left.length && open?.back === back && open.items.slice(open.i).join() === left.join()) return;
+  startSession(x.title, back, over || !left.length ? sentenceIds(x) : left);
+}

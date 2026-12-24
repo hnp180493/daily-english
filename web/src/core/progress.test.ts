@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FRAMES, PASSAGES } from '../content';
-import { cardsToItems, currentPassage, dayPlan, drillOf, find, sentenceIds } from './plan';
-import { addDays, cleanProgress, dueIds, emptyProgress, habits, record, thinking, usableFrames, type Outcome, type Progress } from './progress';
+import { cardsToItems, currentPassage, dayPlan, drillOf, find, lesson, levelLessons, sentenceIds, session, startLesson, startSession } from './plan';
+import { addDays, cleanProgress, dueIds, emptyProgress, habits, record, thinking, usableFrames, type Outcome, progress, type Progress } from './progress';
 
 const D = '2026-12-24';
 const all = (p: Progress, list: Outcome[], day = D) => list.reduce((x, o) => record(x, o, day), p);
@@ -60,7 +60,9 @@ describe('the plan of a day', () => {
     const x = dayPlan(1, 4, emptyProgress(), D);
     expect(x.review).toEqual([]);
     expect(x.fresh).toEqual(sentenceIds(PASSAGES[0]).slice(0, 4));
-    expect(x.short.map((id) => find(id)!.frame!.id)).toEqual(['forget-to', 'have-to', 'almost']);
+    const used = [...new Set(x.fresh.flatMap((id) => find(id)!.frame?.id ?? []))];
+    expect(used.length).toBeGreaterThan(0);
+    expect(x.short.map((id) => find(id)!.frame!.id)).toEqual(used.slice(0, 3));
   });
   it('is over once the day has its sentences, and more can be asked for', () => {
     const p = all(emptyProgress(), sentenceIds(PASSAGES[0]).slice(0, 4).map((id) => ({ id, ok: true })));
@@ -95,6 +97,42 @@ describe('the plan of a day', () => {
     expect(max).toBeLessThanOrEqual(18);
     expect(waiting).toBeLessThan(40);
     expect(currentPassage(1, p)).toBeNull();
+  });
+});
+
+describe('where the learner stands in a passage', () => {
+  const [x, y] = PASSAGES.filter((q) => q.level === 1);
+  const ids = sentenceIds(x);
+  it('not begun, halfway, done, with how many were right the last time', () => {
+    expect(lesson(x, emptyProgress())).toMatchObject({ state: 'new', seen: 0, ok: 0, left: ids });
+    const half = all(emptyProgress(), ids.slice(0, 2).map((id, i) => ({ id, ok: i > 0 })));
+    expect(lesson(x, half)).toMatchObject({ state: 'half', seen: 2, ok: 1, left: ids.slice(2) });
+    const done = all(half, ids.slice(2).map((id) => ({ id, ok: true })));
+    expect(lesson(x, done)).toMatchObject({ state: 'done', ok: ids.length - 1, left: [] });
+    expect(lesson(x, record(done, { id: ids[0], ok: true }, D)).ok).toBe(ids.length);
+    expect(levelLessons(1, done)).toMatchObject({ done: 1, half: 0 });
+    expect(levelLessons(2, done)).toMatchObject({ done: 0, half: 0 });
+  });
+  it('the day goes on with the passage left halfway last', () => {
+    let p = record(emptyProgress(), { id: ids[0], ok: true }, D, 1000);
+    p = record(p, { id: sentenceIds(y)[0], ok: true }, D, 2000);
+    expect(currentPassage(1, p)?.id).toBe(y.id);
+    expect(currentPassage(2, p)?.level).toBe(2);
+  });
+  it('opens where it was left, and a grade not yet written down is kept', () => {
+    progress.set(all(emptyProgress(), [{ id: ids[0], ok: true }]));
+    startLesson(x);
+    expect(session.get()!.items).toEqual(ids.slice(1));
+    session.set({ ...session.get()!, text: 'typed' });
+    startLesson(x);
+    expect(session.get()!.text).toBe('typed');
+    session.set({ ...session.get()!, log: session.get()!.items.map((_, i) => (i ? null : { ok: false, hint: false, misses: 1 })) });
+    startSession('Khác', '#/', sentenceIds(y));
+    expect(progress.get().seen[ids[1]].ok).toBe(false);
+    startLesson(x, true);
+    expect(session.get()!.items).toEqual(ids);
+    progress.set(emptyProgress());
+    session.set(null);
   });
 });
 

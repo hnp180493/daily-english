@@ -1,6 +1,6 @@
 // The menu: a sidebar on a wide window, a bar on top and tabs at the foot on a phone, as in Nghe Nối Âm.
-import type { ReactNode } from 'react';
-import { cardsToItems } from '../core/plan';
+import { useEffect, type ReactNode } from 'react';
+import { cardsToItems, settleOpen } from '../core/plan';
 import { dayOf, dueIds, progress } from '../core/progress';
 import { AccountMark, AccountRow } from './Account';
 import { Icon, Mark, type IconName } from './Icon';
@@ -11,6 +11,8 @@ const LISTENING_URL = 'https://dailyenglish.qzz.io/english-listening/';
 
 export function Shell({ here, children }: { here: string; children: ReactNode }) {
   const p = progress.use();
+  // back from translating: what was graded last is written down before any page counts
+  useEffect(settleOpen, []);
   const due = cardsToItems(dueIds(p, dayOf()), p).length;
   const count = (to: string) => (to === 'on-tap' && due > 0 ? <><b className="due" aria-hidden="true">{due > 99 ? '99+' : due}</b><span className="sr">, {due} câu tới lúc ôn</span></> : null);
   const cur = (to: string) => (here === to ? 'page' as const : undefined);
@@ -19,7 +21,7 @@ export function Shell({ here, children }: { here: string; children: ReactNode })
       <aside className="side">
         <a className="brand" href="#/"><Mark />Daily English</a>
         <nav aria-label="Trang">
-          {PAGES.map(([to, label]) => <a key={to} href={`#/${to}`} aria-current={cur(to)}>{label}{count(to)}</a>)}
+          {PAGES.map(([to, label, icon]) => <a key={to} href={`#/${to}`} aria-current={cur(to)}><span><Icon name={icon} />{label}</span>{count(to)}</a>)}
         </nav>
         <a className="sister" href={LISTENING_URL}><Icon name="listen" /><span>English Listening<small>Luyện nghe nối âm</small></span><Icon name="out" size={16} /></a>
         <div className="foot"><a href="#/cai-dat" aria-current={cur('cai-dat')}>Cài đặt</a><AccountRow /></div>

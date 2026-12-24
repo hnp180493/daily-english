@@ -80,6 +80,9 @@ export type Seg = { same: string } | { wrong: string; right: string };
 export interface Mistake {
   topic: Topic;
   why: string;
+  /** The learner's words it is about, and what stands there instead (from the AI). */
+  wrong?: string;
+  right?: string;
 }
 export interface Grade {
   /** 'unsure' = nobody could tell (no AI, or it did not answer): the learner compares and decides. */

@@ -2,24 +2,18 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useAiStatus } from '../core/ai';
 import { gradeWithAi } from '../core/aiGrade';
+import { headOf } from '../core/explain';
 import { gradeLocally, sameWords } from '../core/grade';
-import { find, session, type Entry, type Found, type Session } from '../core/plan';
-import { dayOf, daysBetween, progress, record } from '../core/progress';
+import { find, leave, lesson, session, type Entry, type Found, type Session } from '../core/plan';
+import { dayOf, daysBetween, progress } from '../core/progress';
 import { hush, say } from '../core/say';
 import { TOPICS, type Grade, type Passage } from '../core/types';
-import { Marked, Stars } from '../ui/bits';
+import { Marked, Points, Sample, Stars } from '../ui/bits';
 import { Icon, type IconName } from '../ui/Icon';
+import { openLesson, passagesOf } from '../ui/lessonView';
 import { go } from '../ui/nav';
 import { PassageText } from '../ui/PassageText';
 import { moved, toast, tooSoon } from '../ui/press';
-
-/** Writes what a sentence ended as and goes to the next one. */
-function leave(s: Session): void {
-  const e = s.log[s.i];
-  const f = find(s.items[s.i]);
-  if (e && f) progress.set(record(progress.get(), { id: f.id, ok: e.ok, hint: e.hint, mine: e.mine, think: e.think, topics: e.topics, frame: f.sentence.frame }, dayOf()));
-  session.set({ ...s, i: s.i + 1, text: '' });
-}
 
 export default function SessionPage() {
   const s = session.use();
@@ -56,6 +50,8 @@ function One({ s, f }: { s: Session; f: Found }) {
   const [all, setAll] = useState(false);
   const [note, setNote] = useState('');
   const [grade, setGrade] = useState<Grade | null>(null);
+  /** The verdict is on the screen, the AI is still writing its reasons. */
+  const [live, setLive] = useState(false);
   const [mine, setMine] = useState(false);
   const entry = s.log[s.i];
   const redo = !!entry;
@@ -79,6 +75,7 @@ function One({ s, f }: { s: Session; f: Found }) {
     moved();
     window.scrollTo(0, 0);
     if (step === 'ask') {
+      asking.current?.abort(); // pressed Dịch lại while the reasons were still coming
       shown.current = performance.now();
       const a = box.current;
       a?.focus();
@@ -97,21 +94,35 @@ function One({ s, f }: { s: Session; f: Found }) {
     }
     const local = gradeLocally(q, typed);
     let g: Grade = local;
+    let told = false;
+    const show = (x: Grade) => {
+      if (!told && x.verdict !== 'unsure') settle(x.verdict === 'ok', x);
+      told = true;
+      setGrade(x);
+      setStep('done');
+    };
+    setMine(false);
     if (!local.sure && ai) {
       setStep('checking');
       const c = (asking.current = new AbortController());
       try {
-        g = await gradeWithAi(f, typed, c.signal);
+        g = await gradeWithAi(f, typed, c.signal, (part) => {
+          if (c.signal.aborted) return;
+          setLive(true);
+          show(part);
+        });
       } catch (e) {
         if (c.signal.aborted) return;
         toast(`AI chưa chấm được: ${e instanceof Error ? e.message : 'lỗi lạ'}`);
       }
       if (c.signal.aborted) return;
     }
-    if (g.verdict !== 'unsure') settle(g.verdict === 'ok', g);
-    setGrade(g);
-    setMine(false);
-    setStep('done');
+    const early = told;
+    show(g);
+    setLive(false);
+    // what kind of mistakes these were is only known at the end
+    const now = session.get()?.log[s.i];
+    if (early && !again && now && !now.ok) put({ ...now, topics: g.mistakes.map((m) => m.topic) });
   }
   /** The first grade is the one that counts; later tries only add misses. */
   function settle(ok: boolean, g?: Grade) {
@@ -125,6 +136,7 @@ function One({ s, f }: { s: Session; f: Found }) {
     setStep('skipped');
   }
   function tryAgain() {
+    setLive(false);
     setAgain(true);
     setText('');
     setHints(0);
@@ -151,6 +163,8 @@ function One({ s, f }: { s: Session; f: Found }) {
   const speak = (t: string) => say(t) || toast('Trình duyệt này không đọc được.');
 
   const seen = progress.get().seen;
+  // right, or the sample was shown: the sentence turns to English in the passage at once
+  const turned = step === 'skipped' || (step === 'done' && grade?.verdict === 'ok');
   const screen = (work: ReactNode, dock: ReactNode) => (
     <div className={f.passage ? 'sess has-side' : 'sess'} ref={page}>
       <header className="top">
@@ -160,7 +174,7 @@ function One({ s, f }: { s: Session; f: Found }) {
       </header>
       <main className="body">
         <div className="work">{work}</div>
-        {f.passage && <aside className="beside" aria-label="Cả đoạn"><h2>{f.passage.title}</h2><PassageText passage={f.passage} english={inEnglish(s, f.passage, seen)} now={(k) => k === f.index} /></aside>}
+        {f.passage && <aside className="beside" aria-label="Cả đoạn"><h2>{f.passage.title}</h2><PassageText passage={f.passage} english={(k) => (k === f.index ? turned : inEnglish(s, f.passage!, seen)(k))} now={(k) => k === f.index} /></aside>}
       </main>
       <div className="dock"><div className="dock-in">{dock}</div></div>
     </div>
@@ -199,18 +213,17 @@ function One({ s, f }: { s: Session; f: Found }) {
 
   const goBtn = (l: string, f2: () => void, icon: IconName = 'next') => <button type="button" className="go" aria-describedby="verdict" onClick={(e) => !tooSoon(e.detail) && f2()}>{l}<Icon name={icon} /></button>;
   const key = (l: string, f2: () => void, icon?: IconName) => <button type="button" className="key" onClick={(e) => !tooSoon(e.detail) && f2()}>{icon && <Icon name={icon} />}{l}</button>;
-  const head = (t: string, sub = '', c = '') => <h2 className={`verdict ${c}`} id="verdict"><span>{t}</span>{sub && <small>{sub}</small>}</h2>;
-  const typed = text.trim();
-  const frame = f.frame && (
-    <div className="model"><span className="k">Mẫu câu</span><span><b lang="en">{f.frame.en}</b>: {f.frame.vi}{/[…?!.]$/.test(f.frame.vi) ? '' : '.'} {(step === 'skipped' || grade?.verdict !== 'ok') && <span className="muted"><Stars text={f.frame.note} /></span>}</span></div>
+  const head = (t: string, sub = '', c: 'ok' | 'bad' | '' = '') => (
+    <h2 className={`verdict ${c}`} id="verdict">{c && <i aria-hidden="true"><Icon name={c === 'ok' ? 'done' : 'fix'} size={22} /></i>}<span>{t}{sub && <small>{sub}</small>}</span></h2>
   );
-  const model = (k: string) => <div className="model"><span className="k">{k}</span><span lang="en">{q.model}</span></div>;
+  const typed = text.trim();
   const secs = entry?.think !== undefined && f.short && !again ? Math.max(1, Math.round(entry.think / 1000)) : 0;
   const fixed = grade?.segs.map((x) => ('same' in x ? x.same : x.right)).filter(Boolean).join(' ') ?? '';
+  const sample = <Sample label="Câu mẫu" sentence={sameWords(fixed, q.model) ? undefined : q.model} frame={f.frame} note />;
   let mid;
   let dock;
   if (step === 'skipped' || !grade) {
-    mid = <>{head('Câu này bạn bỏ qua', 'Xem câu mẫu, lần ôn tới dịch lại.')}<p className="fix" lang="en">{q.model}</p>{frame}</>;
+    mid = <>{head('Câu này bạn bỏ qua', 'Xem câu mẫu, lần ôn tới dịch lại.')}<Sample label="Câu mẫu" sentence={q.model} frame={f.frame} note /></>;
     dock = <>{key('Nghe', () => speak(q.model), 'say')}{goBtn(nextLabel, next)}</>;
   } else if (grade.verdict === 'ok') {
     const same = sameWords(typed, q.model);
@@ -218,19 +231,20 @@ function One({ s, f }: { s: Session; f: Found }) {
       <>
         {head(again ? 'Lần này đúng rồi' : 'Đúng', secs && secs <= 60 ? `Bạn bắt đầu gõ sau ${secs} giây.` : same ? '' : 'Viết khác câu mẫu vẫn đúng.', 'ok')}
         <p className="fix" lang="en">{typed}</p>
-        {!same && model('Cách nói khác')}
-        {frame}
+        <Sample label="Cách nói khác" sentence={same ? undefined : q.model} frame={f.frame} />
       </>
     );
     dock = <>{key('Nghe', () => speak(typed), 'say')}{goBtn(nextLabel, next)}</>;
   } else if (grade.verdict === 'bad') {
+    const count = (t: string) => t.split(/\s+/).filter(Boolean).length;
+    const kept = grade.segs.reduce((n, x) => n + ('same' in x ? count(x.same) : 0), 0);
+    const sub = grade.sub ?? (kept ? `${kept} trên ${count(typed)} từ của bạn dùng được.` : '');
     mid = (
       <>
-        {mine ? head('Tính là đúng theo ý bạn', again ? 'Lần đầu sai nên câu này vẫn quay lại ôn.' : 'Câu này quay lại đúng một lần nữa cho chắc.') : head(grade.head, grade.sub)}
+        {mine ? head('Tính là đúng theo ý bạn', again ? 'Lần đầu sai nên câu này vẫn quay lại ôn.' : 'Câu này quay lại đúng một lần nữa cho chắc.', 'ok') : head(headOf(grade), sub, 'bad')}
         <Marked segs={grade.segs} />
-        <ul className="errs">{grade.mistakes.map((m) => <li key={m.why}><span className="k">{TOPICS[m.topic].kind}</span><span><Stars text={m.why} /></span></li>)}</ul>
-        {!sameWords(fixed, q.model) && model('Câu mẫu')}
-        {frame}
+        <Points grade={grade} live={live} />
+        {sample}
         <div className="links"><button type="button" onClick={flip}>{mine ? 'Thôi, tính là sai' : 'Câu này đúng mà'}</button></div>
       </>
     );
@@ -241,7 +255,7 @@ function One({ s, f }: { s: Session; f: Found }) {
       </>
     );
   } else {
-    mid = <>{head(grade.head, grade.sub)}<Marked segs={grade.segs} />{!sameWords(fixed, q.model) && model('Câu mẫu')}{frame}</>;
+    mid = <>{head(grade.head, grade.sub)}<Marked segs={grade.segs} />{sample}</>;
     dock = <>{key('Mình dịch đúng', () => judge(true))}{key('Mình dịch sai', () => judge(false))}</>;
   }
   return screen(<><h1 className="asked">{q.vi}</h1>{mid}</>, dock);
@@ -269,13 +283,17 @@ function End({ s }: { s: Session }) {
   const dues = rows.flatMap((r) => p.cards[r.id.startsWith('f:') ? r.id.split(':').slice(0, 2).join(':') : r.id]?.due ?? []).filter((d) => d > day).sort();
   const wait = dues.length ? daysBetween(day, dues[0]) : 0;
   const passages = [...new Set(s.items.flatMap((id) => find(id)?.passage ?? []))].slice(0, 2);
+  const mine = passages[0];
+  // a passage picked freely leads to the next one of its level
+  const then = s.back.startsWith('#/bai/') && mine && !mine.own ? passagesOf(mine.level).find((x) => x.id !== mine.id && lesson(x, p).state !== 'done') : undefined;
   return (
     <main className="page fin">
       <div className={passages.length ? 'two' : undefined}>
         <section>
+          {ok > 0 && <div className="ring" style={{ '--of': ok / n } as React.CSSProperties} aria-hidden="true"><span><b>{ok}</b>/{n}</span></div>}
           <h1>{ok === n ? `Đúng cả ${n} câu ngay lần đầu` : ok ? `${ok} trên ${n} câu đúng ngay lần đầu` : 'Chưa có câu nào đúng ngay lần đầu'}</h1>
           <p className="lead">{rows.length && wait ? `${wait === 1 ? 'Từ ngày mai' : `Sau ${wait} ngày`}, mấy câu dưới đây bắt đầu quay lại.` : 'Mẫu câu vừa gặp sẽ quay lại trong câu khác, để bạn nhớ lâu.'}</p>
-          <div className="job-go"><a className="go" ref={button} href={s.back} onClick={() => session.set(null)}>Xong</a></div>
+          <div className="job-go"><a className="go" ref={button} href={s.back} onClick={() => session.set(null)}>Xong</a>{then && <button type="button" className="key" onClick={() => { session.set(null); openLesson(then); }}>Bài tiếp: <span className="cut">{then.title}</span></button>}</div>
           {rows.length > 0 && <ul className="rows gap">{rows.map((r) => <li key={r.id}><b>{r.vi}</b><small>{r.why}</small></li>)}</ul>}
         </section>
         {passages.length > 0 && <section className="panel">{passages.map((x) => <div key={x.id}><h2>{x.title}</h2><PassageText passage={x} english={inEnglish(s, x, p.seen)} now={() => false} /></div>)}</section>}

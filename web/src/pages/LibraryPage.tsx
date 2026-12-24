@@ -1,76 +1,85 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
 import { FRAME_BY_ID, FRAMES, PASSAGES } from '../content';
 import { dropOwn, ownTexts } from '../core/ownText';
-import { find, passageById, seenCount, sentenceIds, startSession } from '../core/plan';
+import { find, lesson, passageById, sentenceIds, session, startLesson, startSession } from '../core/plan';
 import { progress, USABLE_STEP } from '../core/progress';
-import { change, settings } from '../core/settings';
+import { hush, say } from '../core/say';
 import { LEVEL_IDS, LEVELS, type Level, type Passage, type Sentence } from '../core/types';
 import { Choice, Stars } from '../ui/bits';
 import { Icon } from '../ui/Icon';
+import { LessonCards, LevelNote, Levels, OwnCard, Stand } from '../ui/Lessons';
+import { FILTERS, lessonLevels, openLesson, passagesOf, useFilter, useLevel, type Filter } from '../ui/lessonView';
 import { go } from '../ui/nav';
+import { toast } from '../ui/press';
 
 export default function LibraryPage({ tab }: { tab: 'bai' | 'mau' }) {
-  const st = settings.use();
   const p = progress.use();
   const own = ownTexts.use();
-  const [level, setLevel] = useState<Level>(st.level || 1);
+  const [level, pick] = useLevel();
+  const [filter, setFilter] = useFilter();
+  const frames = FRAMES.filter((f) => f.level === level);
+  const fits = (x: Passage) => filter === 'all' || lesson(x, p).state === filter;
+  const list = passagesOf(level).filter(fits);
+  const mine = own.filter(fits);
+  const step = (id: string) => p.cards[`f:${id}`]?.step ?? -1;
+  const frameLevels = (l: Level) => {
+    const of = FRAMES.filter((f) => f.level === l);
+    const done = of.filter((f) => step(f.id) >= USABLE_STEP).length;
+    return { all: of.length, done, text: done ? `Dùng được ${done}/${of.length}` : `${of.length} mẫu` };
+  };
   return (
     <main className="page">
       <header className="head">
         <h1>Kho bài</h1>
         <Choice label="Xem" value={tab} options={[['bai', 'Bài'], ['mau', 'Mẫu câu']]} onPick={(v) => go(`#/${v}`)} />
-        <Choice label="Cấp" value={level} options={LEVEL_IDS.map((l) => [l, LEVELS[l]] as const)} onPick={setLevel} />
       </header>
-      {level !== st.level && <p className="muted">Bạn đang học cấp {LEVELS[st.level || 1].toLowerCase()}. <button type="button" className="text" onClick={() => change({ level })}>Chuyển sang cấp {LEVELS[level].toLowerCase()}</button></p>}
+      <Levels value={level} onPick={pick} of={tab === 'bai' ? lessonLevels(p) : frameLevels} />
+      <LevelNote level={level} />
       {tab === 'bai' ? (
         <>
-          <ul className="cards">{PASSAGES.filter((x) => x.level === level).map((x) => <PassageCard key={x.id} x={x} n={seenCount(x, p)} />)}</ul>
-          <h2>Đoạn của bạn</h2>
-          <ul className="cards">
-            {own.map((x) => <PassageCard key={x.id} x={x} n={seenCount(x, p)} />)}
-            <li><a className="card new" href="#/cua-ban"><b><Icon name="add" />Thêm đoạn của bạn</b><span>Tin nhắn, email, chuyện kể: thứ bạn thật sự muốn nói được</span></a></li>
-          </ul>
+          <Choice label="Lọc bài" value={filter} options={FILTERS} onPick={setFilter} />
+          {list.length ? <LessonCards list={list} /> : <None filter={filter} level={level} pick={pick} />}
+          {(mine.length > 0 || filter === 'all') && <><h2>Đoạn của bạn</h2><LessonCards list={mine}>{filter === 'all' && <OwnCard />}</LessonCards></>}
         </>
       ) : (
         <ul className="cards">
-          {FRAMES.filter((f) => f.level === level).map((f) => {
-            const c = p.cards[`f:${f.id}`];
-            return <li key={f.id}><a className="card" href={`#/mau/${f.id}`}><b lang="en">{f.en}</b><span>{f.vi}</span>{c && <small className={c.step >= USABLE_STEP ? 'ok' : undefined}>{c.step >= USABLE_STEP ? 'Dùng được' : 'Đang tập'}</small>}</a></li>;
-          })}
+          {frames.map((f) => <li key={f.id}><a className="card" href={`#/mau/${f.id}`}><b lang="en">{f.en}</b><span>{f.vi}</span>{step(f.id) >= 0 && <small className={step(f.id) >= USABLE_STEP ? 'ok' : undefined}>{step(f.id) >= USABLE_STEP ? 'Dùng được' : 'Đang tập'}</small>}</a></li>)}
         </ul>
       )}
     </main>
   );
 }
 
-/** A passage by its first words: the title alone says little about what is in it. */
-function PassageCard({ x, n }: { x: Passage; n: number }) {
-  const all = x.sentences.length;
+/** Nothing in this level fits the filter: which levels do have some. */
+function None({ filter, level, pick }: { filter: Filter; level: Level; pick: (l: Level) => void }) {
+  const p = progress.use();
+  const what = FILTERS.find(([f]) => f === filter)![1].toLowerCase();
+  const others = LEVEL_IDS.map((l) => ({ l, n: passagesOf(l).filter((x) => lesson(x, p).state === filter).length })).filter((o) => o.l !== level && o.n);
   return (
-    <li>
-      <a className="card" href={`#/bai/${x.id}`}>
-        <b>{x.title}</b>
-        <span className="start">{x.sentences.map((s) => s.vi).join(' ')}</span>
-        <small className={n === all ? 'ok' : undefined}>{n === 0 ? `${all} câu` : n < all ? `Đã dịch ${n} trên ${all} câu` : 'Đã dịch xong'}</small>
-        {n > 0 && n < all && <i className="meter" aria-hidden="true"><i style={{ width: `${(n / all) * 100}%` }} /></i>}
-      </a>
-    </li>
+    <div className="none">
+      <p>Cấp {LEVELS[level].toLowerCase()} không có bài nào {what}.</p>
+      {others.length > 0 && <div className="links">{others.map(({ l, n }) => <button key={l} type="button" onClick={() => { pick(l); document.querySelector<HTMLElement>(`.lv button:nth-child(${l})`)?.focus(); }}>{n} bài ở cấp {LEVELS[l].toLowerCase()}<Icon name="next" size={18} /></button>)}</div>}
+    </div>
   );
 }
 
 export function PassagePage({ id }: { id: string }) {
   const p = progress.use();
+  useEffect(() => hush, []);
   const x = passageById(id);
   if (!x) return <Missing />;
-  const done = seenCount(x, p) === x.sentences.length;
-  const frames = [...new Set(x.sentences.flatMap((s) => (s.frame ? [s.frame] : [])))].map((f) => FRAME_BY_ID.get(f)!);
-  const start = () => {
-    startSession(x.title, `#/bai/${x.id}`, sentenceIds(x));
+  const l = lesson(x, p);
+  const frames = [...new Set(x.sentences.flatMap((s) => (s.frame ? [s.frame] : [])))].flatMap((f) => FRAME_BY_ID.get(f) ?? []);
+  const wrong = sentenceIds(x).filter((id) => p.seen[id] && !p.seen[id].ok);
+  const again = (list?: string[]) => {
+    if (list) startSession(x.title, `#/bai/${x.id}`, list);
+    else startLesson(x, true);
     go('#/dich');
   };
   const drop = () => {
     if (!window.confirm(`Xóa đoạn “${x.title}”?`)) return;
     dropOwn(x.id);
+    if (session.get()?.items.some((s) => !find(s))) session.set(null);
     go('#/bai');
   };
   return (
@@ -79,9 +88,17 @@ export function PassagePage({ id }: { id: string }) {
       <div className={frames.length ? 'two' : undefined}>
         <section>
           <h1>{x.title}</h1>
+          {l.state !== 'new' && <p className="stand big"><Stand l={l} /></p>}
           <p className="read">{x.sentences.map((s) => s.vi).join(' ')}</p>
-          <div className="job-go"><button type="button" className="go" onClick={start}>{done ? 'Dịch lại bài này' : `Dịch cả bài, ${x.sentences.length} câu`}<Icon name="next" /></button></div>
-          {done && <details><summary>Xem câu mẫu</summary><Pairs list={x.sentences} /></details>}
+          <div className="job-go">
+            {l.state === 'done' ? <button type="button" className="go" onClick={() => again()}>Dịch lại bài này<Icon name="again" /></button> : <button type="button" className="go" onClick={() => openLesson(x)}>{l.state === 'half' ? `Dịch tiếp ${l.left.length} câu` : `Dịch bài này, ${l.all} câu`}<Icon name="next" /></button>}
+            <div className="links tight">
+              {l.state === 'done' && <button type="button" onClick={() => say(...x.sentences.map((s) => s.model)) || toast('Trình duyệt này không đọc được.')}><Icon name="say" size={18} />Nghe cả đoạn</button>}
+              {l.state === 'done' && wrong.length > 0 && wrong.length < l.all && <button type="button" onClick={() => again(wrong)}>Chỉ dịch lại {wrong.length} câu sai</button>}
+              {l.state === 'half' && <button type="button" onClick={() => again()}>Dịch lại từ đầu</button>}
+            </div>
+          </div>
+          {l.state === 'done' && <details><summary>Xem câu mẫu</summary><Pairs list={x.sentences} wrong={(i) => wrong.includes(`s:${x.id}:${i}`)} /></details>}
           {x.own && <div className="links"><button type="button" onClick={drop}>Xóa đoạn này</button></div>}
         </section>
         {frames.length > 0 && <section className="panel"><h2>Mẫu câu trong bài</h2><ul className="rows">{frames.map((f) => <li key={f.id}><a href={`#/mau/${f.id}`}><b lang="en">{f.en}</b><small>{f.vi}</small></a></li>)}</ul></section>}
@@ -116,8 +133,8 @@ export function FramePage({ id }: { id: string }) {
   );
 }
 
-function Pairs({ list }: { list: readonly Sentence[] }) {
-  return <ul className="rows">{list.map((s) => <li key={s.vi} className="pair"><span>{s.vi}</span><span className="en" lang="en">{s.model}</span></li>)}</ul>;
+function Pairs({ list, wrong }: { list: readonly Sentence[]; wrong?: (i: number) => boolean }) {
+  return <ul className="rows">{list.map((s, i) => <li key={i} className="pair"><span>{s.vi}</span><span className="en" lang="en">{s.model}</span>{wrong?.(i) && <small className="bad">Lần gần nhất bạn dịch sai</small>}</li>)}</ul>;
 }
 
 function Missing() {

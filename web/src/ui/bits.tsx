@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { Seg } from '../core/types';
+import { mark, points } from '../core/explain';
+import { TOPICS, type Frame, type Grade, type Seg } from '../core/types';
 import { onToast } from './press';
 
 /** "*take* là đem đi": what stands between stars is English and bold. */
@@ -16,6 +17,40 @@ export function Marked({ segs }: { segs: readonly Seg[] }) {
           <span key={i}>{s.wrong && <><del>{s.wrong}</del>{' '}</>}{s.right && <><ins>{s.right}</ins>{' '}</>}</span>
         ))}
     </p>
+  );
+}
+
+/** Every correction by itself: what was written, what belongs there, and why. While the AI is writing, the next reason has a place already. */
+export function Points({ grade, live }: { grade: Grade; live?: boolean }) {
+  const { points: list, rest } = points(grade);
+  return (
+    <ul className="pts">
+      {list.map((p, i) => (
+        <li key={i}>
+          <p className="swap" lang="en">
+            {p.wrong ? <del>{p.wrong}</del> : <small lang="vi">Thêm</small>}
+            {p.wrong && p.right && <span aria-hidden="true">→</span>}
+            {p.right ? <ins>{p.right}</ins> : <small lang="vi">Bỏ</small>}
+            {p.reasons[0] && <span className="kind" lang="vi">{TOPICS[p.reasons[0].topic].kind}</span>}
+          </p>
+          {p.reasons.map((m, k) => <p key={k} className="why"><Stars text={m.why} /></p>)}
+          {!p.reasons.length && live && <p className="why wait" aria-label="Đang viết lý do"><i /><i /></p>}
+        </li>
+      ))}
+      {rest.map((m, i) => <li key={`r${i}`}><p className="swap"><span className="kind">{TOPICS[m.topic].kind}</span></p><p className="why"><Stars text={m.why} /></p></li>)}
+    </ul>
+  );
+}
+
+/** The sample sentence with its structure coloured in it, and what the structure means. */
+export function Sample({ label, sentence, frame, note }: { label: string; sentence?: string; frame?: Frame; note?: boolean }) {
+  if (!sentence && !frame) return null;
+  return (
+    <div className="sample">
+      {sentence && <><h3>{label}</h3><p className="sample-en" lang="en">{frame ? mark(sentence, frame.en).map(([t, on], i) => (on ? <mark key={i}>{t}</mark> : t)) : sentence}</p></>}
+      {frame && <p className="sample-frame"><b lang="en">{frame.en}</b><span>{frame.vi}</span></p>}
+      {frame && note && <p className="muted"><Stars text={frame.note} /></p>}
+    </div>
   );
 }
 

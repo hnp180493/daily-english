@@ -10,7 +10,9 @@ const SHAPES = {
   close: 'M18 6 6 18M6 6l12 12',
   next: 'M5 12h14m-7-7 7 7-7 7',
   out: 'M7 7h10v10M7 17 17 7',
+  done: 'M20 6 9 17l-5-5',
   add: 'M5 12h14M12 5v14',
+  fix: 'M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497zM15 5l4 4',
   hint: 'M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4',
   say: 'M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298zM16 9a5 5 0 0 1 0 6M19.364 18.364a9 9 0 0 0 0-12.728',
 } as const;
@@ -18,6 +20,11 @@ export type IconName = keyof typeof SHAPES;
 
 export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   return <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={SHAPES[name]} /></svg>;
+}
+
+/** A picture from art.ts on a square in the colour of its level. */
+export function Art({ d, size = 22 }: { d: string; size?: number }) {
+  return <span className="art" aria-hidden="true"><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg></span>;
 }
 
 /** An English "e" under a Vietnamese tone mark, on the honey square Nghe Nối Âm has too. The same drawing: public/favicon.svg. */

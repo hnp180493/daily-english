@@ -1,21 +1,38 @@
-import { FRAMES } from '../content';
 import { currentPassage, dayPlan, find, session, startSession, type Found } from '../core/plan';
-import { dayOf, habits, progress, type Progress } from '../core/progress';
+import { addDays, dayOf, progress, type Progress } from '../core/progress';
 import { change, settings } from '../core/settings';
-import { LEVEL_IDS, LEVELS, TOPICS, type Level, type Passage } from '../core/types';
+import type { Passage } from '../core/types';
 import { Marked } from '../ui/bits';
 import { Icon } from '../ui/Icon';
+import { LessonCards, LevelNote, Levels, OwnCard } from '../ui/Lessons';
+import { lessonLevels, passagesOf, useLevel } from '../ui/lessonView';
 import { go } from '../ui/nav';
 import { PassageText } from '../ui/PassageText';
 
-/** One sentence of each level, for choosing: a structure and which of its short sentences. */
-const SAMPLES: Record<Level, readonly [frame: string, drill: number]> = { 1: ['forget-to', 0], 2: ['end-up', 1], 3: ['should-have', 0], 4: ['if-had', 0] };
-
+/** The day's session on top, and right under it every passage, to pick one freely. */
 export default function HomePage() {
+  const level = settings.use().level;
+  return <main className="page home">{level ? <Day /> : <First />}<Pick /></main>;
+}
+
+function Pick() {
+  const p = progress.use();
+  const [level, pick] = useLevel();
+  return (
+    <section className="pick">
+      <h2>Chọn bài bạn thích</h2>
+      <Levels value={level} onPick={pick} of={lessonLevels(p)} />
+      <LevelNote level={level} />
+      <LessonCards list={passagesOf(level)}><OwnCard /></LessonCards>
+    </section>
+  );
+}
+
+function Day() {
   const st = settings.use();
   const p = progress.use();
   const open = session.use();
-  if (!st.level) return <PickLevel />;
+  if (!st.level) return null;
 
   const day = dayOf();
   const plan = dayPlan(st.level, st.perDay, p, day);
@@ -57,22 +74,25 @@ export default function HomePage() {
     );
   }
   const passage = list.map((id) => find(id)?.passage).find(Boolean) ?? (list.length ? null : currentPassage(st.level, p));
-  const habit = habits(p, day).slice(0, 2).map((h) => TOPICS[h.topic].label).join(', ');
   return (
-    <main className="page home">
-      <div className="two">
-        {job}
-        {passage ? <Today passage={passage} p={p} list={list} /> : list.length > 1 && (
-          <section className="panel"><h2>Mấy câu sau đó</h2><ul className="rows">{list.slice(1, 7).map((id) => <li key={id}>{find(id)!.sentence.vi}</li>)}</ul></section>
-        )}
-      </div>
-      <ul className="doors">
-        {habit && <li><a href="#/tien-do"><b>Lỗi bạn hay mắc</b><span>{habit}</span></a></li>}
-        <li><a href="#/bai"><b>Cấp {LEVELS[st.level].toLowerCase()}</b><span>Đổi cấp hoặc chọn bài khác trong Kho bài</span></a></li>
-        <li><a href="#/cua-ban"><b>Dịch đoạn của bạn</b><span>Dán tiếng Việt vào, app tách từng câu cho bạn dịch</span></a></li>
-      </ul>
-    </main>
+    <div className="two hero">
+      <div>{job}<Week p={p} /></div>
+      {passage ? <Today passage={passage} p={p} list={list} /> : list.length > 1 && (
+        <section className="panel"><h2>Mấy câu sau đó</h2><ul className="rows">{list.slice(1, 5).map((id) => <li key={id}>{find(id)!.sentence.vi}</li>)}</ul></section>
+      )}
+    </div>
   );
+}
+
+/** The last seven days, today at the end: which ones had some translating. */
+function Week({ p }: { p: Progress }) {
+  const today = dayOf();
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
+  const on = new Set(p.log.map((t) => t.day));
+  const n = days.filter((d) => on.has(d)).length;
+  if (!n) return null;
+  const name = (d: string) => ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][new Date(`${d}T12:00`).getDay()];
+  return <div className="week" role="img" aria-label={`Bảy ngày qua có ${n} ngày dịch`}>{days.map((d) => <span key={d} className={`${on.has(d) ? 'on' : ''}${d === today ? ' today' : ''}`}><i>{on.has(d) && <Icon name="done" size={16} />}</i>{name(d)}</span>)}</div>;
 }
 
 /** The next sentence itself, on the line it will be written on. */
@@ -97,30 +117,25 @@ function Today({ passage, p, list }: { passage: Passage; p: Progress; list: stri
   );
 }
 
-function PickLevel() {
+function First() {
+  const start = () => {
+    change({ level: 1 });
+    const x = dayPlan(1, settings.get().perDay, progress.get());
+    startSession('Buổi hôm nay', '#/', [...x.review, ...x.fresh, ...x.short]);
+    go('#/dich');
+  };
   return (
-    <main className="page home">
-      <div className="two even">
-        <section className="job">
-          <h1>Dịch tiếng Việt sang tiếng Anh, mỗi ngày vài câu</h1>
-          <p className="lead">Toàn câu đời thường. Sai chỗ nào app chỉ ngay chỗ đó, rồi vài hôm sau cho bạn dịch lại, tới khi câu tự bật ra.</p>
-          <figure className="demo">
-            <p className="demo-vi">Mình quên khóa cửa rồi.</p>
-            <Marked segs={[{ same: 'I forgot' }, { wrong: 'locking', right: 'to lock' }, { same: 'the door.' }]} />
-            <figcaption><b lang="en">Forget to do</b> là quên nên chưa làm. <b lang="en">Forget doing</b> là quên rằng mình đã làm.</figcaption>
-          </figure>
-        </section>
-        <section>
-          <h2 className="ask">Câu nào bạn thấy hơi khó?</h2>
-          <p className="muted">Bấm vào câu đó để bắt đầu. Đổi cấp lúc nào cũng được.</p>
-          <ul className="levels">
-            {LEVEL_IDS.map((l) => {
-              const [id, n] = SAMPLES[l];
-              return <li key={l}><button type="button" onClick={() => change({ level: l })}><span>{LEVELS[l]}</span><b>{FRAMES.find((f) => f.id === id)!.drills[n].vi}</b><Icon name="next" /></button></li>;
-            })}
-          </ul>
-        </section>
-      </div>
-    </main>
+    <div className="two even hero">
+      <section className="job">
+        <h1>Dịch tiếng Việt sang tiếng Anh, mỗi ngày vài câu</h1>
+        <p className="lead">Toàn câu đời thường. Sai chỗ nào app chỉ ngay chỗ đó, rồi vài hôm sau cho bạn dịch lại, tới khi câu tự bật ra.</p>
+        <div className="job-go"><button type="button" className="go" onClick={start}>Bắt đầu từ cấp dễ<Icon name="next" /></button><p className="muted">hoặc chọn bài ở dưới</p></div>
+      </section>
+      <figure className="demo">
+        <p className="demo-vi">Mình quên khóa cửa rồi.</p>
+        <Marked segs={[{ same: 'I forgot' }, { wrong: 'locking', right: 'to lock' }, { same: 'the door.' }]} />
+        <figcaption><b lang="en">Forget to do</b> là quên nên chưa làm. <b lang="en">Forget doing</b> là quên rằng mình đã làm.</figcaption>
+      </figure>
+    </div>
   );
 }
