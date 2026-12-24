@@ -26,6 +26,8 @@ export interface Card {
 }
 export interface Try {
   day: Day;
+  /** When, in milliseconds: tells two tries apart when two machines are merged. */
+  at: number;
   /** "s:<passage>:<n>" or "f:<structure>:<n>" */
   id: string;
   ok: boolean;
@@ -34,22 +36,28 @@ export interface Try {
   think?: number;
   topics?: Topic[];
 }
+export interface Seen {
+  day: Day;
+  at: number;
+  ok: boolean;
+}
 export interface Progress {
   cards: Record<string, Card>;
   /** Last day each sentence was graded, and whether it was right then. */
-  seen: Record<string, { day: Day; ok: boolean }>;
+  seen: Record<string, Seen>;
   log: Try[];
 }
 
 /** Days until a card returns, by step. */
 export const WAITS = [2, 5, 12, 30] as const;
 const FRAME_LAST_WAIT = 45;
-const LOG_MAX = 3000;
+export const LOG_MAX = 3000;
 /** A structure right in new sentences on this many later days is counted as usable. */
 export const USABLE_STEP = 2;
 
 export const emptyProgress = (): Progress => ({ cards: {}, seen: {}, log: [] });
 const isDay = (v: unknown): v is Day => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v);
+const time = (v: unknown, day: Day): number => (typeof v === 'number' && v > 0 ? v : Date.parse(`${day}T00:00Z`));
 export function cleanProgress(raw: unknown): Progress {
   const out = emptyProgress();
   if (!isObject(raw)) return out;
@@ -58,11 +66,11 @@ export function cleanProgress(raw: unknown): Progress {
       if (/^[sf]:/.test(id) && isObject(c) && isDay(c.due)) out.cards[id] = { due: c.due, step: Math.max(0, Number(c.step) || 0), miss: Math.max(0, Number(c.miss) || 0) };
     }
   }
-  if (isObject(raw.seen)) for (const [id, s] of Object.entries(raw.seen)) if (isObject(s) && isDay(s.day)) out.seen[id] = { day: s.day, ok: s.ok === true };
+  if (isObject(raw.seen)) for (const [id, s] of Object.entries(raw.seen)) if (isObject(s) && isDay(s.day)) out.seen[id] = { day: s.day, at: time(s.at, s.day), ok: s.ok === true };
   if (Array.isArray(raw.log)) {
-    out.log = raw.log.flatMap((t): Try[] =>
+    out.log = raw.log.flatMap((t, i): Try[] =>
       isObject(t) && isDay(t.day) && typeof t.id === 'string'
-        ? [{ day: t.day, id: t.id, ok: t.ok === true, ...(t.hint ? { hint: true as const } : {}), ...(typeof t.think === 'number' ? { think: t.think } : {}), ...(Array.isArray(t.topics) ? { topics: t.topics.filter(isTopic) } : {}) }]
+        ? [{ day: t.day, at: typeof t.at === 'number' ? t.at : time(0, t.day) + i, id: t.id, ok: t.ok === true, ...(t.hint ? { hint: true as const } : {}), ...(typeof t.think === 'number' ? { think: t.think } : {}), ...(Array.isArray(t.topics) ? { topics: t.topics.filter(isTopic) } : {}) }]
         : [],
     );
   }
@@ -94,7 +102,7 @@ function moved(card: Card | undefined, ok: boolean, day: Day, frame: boolean): C
   return frame ? { due: addDays(day, FRAME_LAST_WAIT), step: WAITS.length, miss } : null;
 }
 
-export function record(p: Progress, o: Outcome, day: Day): Progress {
+export function record(p: Progress, o: Outcome, day: Day, at = Date.now()): Progress {
   const cards = { ...p.cards };
   const put = (id: string, c: Card | null) => {
     if (c) cards[id] = c;
@@ -108,8 +116,8 @@ export function record(p: Progress, o: Outcome, day: Day): Progress {
     else put(o.id, moved(cards[o.id], o.ok, day, false));
     if (o.frame && !cards[`f:${o.frame}`]) cards[`f:${o.frame}`] = { due: addDays(day, o.ok ? WAITS[0] : 1), step: 0, miss: 0 };
   }
-  const entry: Try = { day, id: o.id, ok: o.ok, ...(o.hint ? { hint: true as const } : {}), ...(o.think !== undefined ? { think: o.think } : {}), ...(o.topics?.length && !o.mine ? { topics: o.topics } : {}) };
-  return { cards, seen: { ...p.seen, [o.id]: { day, ok: o.ok } }, log: [...p.log, entry].slice(-LOG_MAX) };
+  const entry: Try = { day, at, id: o.id, ok: o.ok, ...(o.hint ? { hint: true as const } : {}), ...(o.think !== undefined ? { think: o.think } : {}), ...(o.topics?.length && !o.mine ? { topics: o.topics } : {}) };
+  return { cards, seen: { ...p.seen, [o.id]: { day, at, ok: o.ok } }, log: [...p.log, entry].slice(-LOG_MAX) };
 }
 
 export const dueIds = (p: Progress, day: Day): string[] =>

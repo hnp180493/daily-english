@@ -6,6 +6,7 @@ import ProgressPage from './pages/ProgressPage';
 import ReviewPage from './pages/ReviewPage';
 import SessionPage from './pages/SessionPage';
 import SettingsPage from './pages/SettingsPage';
+import { AccountMark } from './ui/Account';
 import { Toasts } from './ui/bits';
 import { useRoute } from './ui/nav';
 
@@ -36,7 +37,8 @@ export default function App() {
           <>
             <nav className="col nav" aria-label="Trang">
               <strong>Daily English</strong>
-              {NAV.map(([to, label]) => <a key={to} href={`#/${to}`} aria-current={here === to ? 'page' : undefined}>{label}</a>)}
+              {NAV.map(([to, label]) => <a key={to} className={to === 'cai-dat' ? 'set' : undefined} href={`#/${to}`} aria-current={here === to ? 'page' : undefined}>{label}</a>)}
+              <AccountMark />
             </nav>
             <Page key={path} route={route} />
           </>

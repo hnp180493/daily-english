@@ -1,7 +1,7 @@
 import { FRAMES } from '../content';
 import { dayPlan, session, startSession } from '../core/plan';
 import { dayOf, habits, progress } from '../core/progress';
-import { settings } from '../core/settings';
+import { change, settings } from '../core/settings';
 import { LEVEL_IDS, LEVELS, TOPICS, type Level } from '../core/types';
 import { RowLink, Rows } from '../ui/bits';
 import { go } from '../ui/nav';
@@ -60,7 +60,7 @@ function PickLevel() {
       <p className="muted">Mỗi ngày dịch vài câu tiếng Việt đời thường sang tiếng Anh, để mấy mẫu câu hay gặp bật ra không cần nghĩ. Chọn cấp có câu bạn thấy hơi khó. Đổi lại lúc nào cũng được.</p>
       <ul className="rows pick">
         {LEVEL_IDS.map((l) => (
-          <li key={l}><button type="button" onClick={() => settings.set({ ...settings.get(), level: l })}><span>{LEVELS[l]}</span><span lang="en">{SAMPLES[l]}</span></button></li>
+          <li key={l}><button type="button" onClick={() => change({ level: l })}><span>{LEVELS[l]}</span><span lang="en">{SAMPLES[l]}</span></button></li>
         ))}
       </ul>
       <p className="muted small">{FRAMES.length} mẫu câu, từ dễ tới rất khó.</p>

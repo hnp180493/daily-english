@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { FRAME_BY_ID, FRAMES, PASSAGES } from '../content';
-import { ownTexts } from '../core/ownText';
+import { dropOwn, ownTexts } from '../core/ownText';
 import { find, passageById, seenCount, sentenceIds, startSession } from '../core/plan';
 import { progress, USABLE_STEP } from '../core/progress';
 import { settings } from '../core/settings';
@@ -58,7 +58,7 @@ export function PassagePage({ id }: { id: string }) {
   };
   const drop = () => {
     if (!window.confirm(`Xóa đoạn “${x.title}”?`)) return;
-    ownTexts.set(ownTexts.get().filter((o) => o.id !== x.id));
+    dropOwn(x.id);
     go('#/bai');
   };
   return (

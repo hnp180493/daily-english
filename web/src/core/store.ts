@@ -5,6 +5,9 @@ export const PREFIX = 'dich-cau:';
 type Shape = Record<string, unknown>;
 const kept = new Map<string, unknown>();
 const listeners = new Set<() => void>();
+const writers = new Set<(key: string) => void>();
+/** Told the key of every value this page writes (not what another tab wrote). */
+export const onWrite = (f: (key: string) => void): void => void writers.add(f);
 const ls = (): Storage | undefined => {
   try {
     return globalThis.window?.localStorage;
@@ -46,6 +49,7 @@ export function stored<T>(key: string, clean: (raw: unknown) => T): Stored<T> {
         ok = false;
       }
       listeners.forEach((f) => f());
+      writers.forEach((f) => f(key));
       return ok;
     },
     use: () => useSyncExternalStore(subscribe, read, read),

@@ -29,6 +29,26 @@ export function cleanOwn(raw: unknown): Passage[] {
   });
 }
 export const ownTexts = stored<Passage[]>('own', cleanOwn);
+/** Ids of texts the learner deleted, so another machine does not bring them back. */
+export const cleanGone = (raw: unknown): string[] => (Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : []);
+export const goneTexts = stored<string[]>('own-gone', cleanGone);
+export function dropOwn(id: string): void {
+  goneTexts.set([...goneTexts.get().filter((x) => x !== id), id]);
+  ownTexts.set(ownTexts.get().filter((o) => o.id !== id));
+}
+
+/** The texts a learner made in the old Daily English ("custom_exercises_<user>"). One whose Vietnamese and English do not have the same number of sentences is left out: nobody can tell which belongs to which. */
+export function oldTexts(raw: unknown): Passage[] {
+  if (!isObject(raw) || !Array.isArray(raw.exercises)) return [];
+  return raw.exercises.flatMap((x): Passage[] => {
+    if (!isObject(x) || typeof x.sourceText !== 'string' || typeof x.englishText !== 'string') return [];
+    const made = Date.parse(String(x.createdAt));
+    const vi = cutSentences(x.sourceText);
+    const en = cutSentences(x.englishText);
+    if (!made || !vi.length || vi.length !== en.length) return [];
+    return cleanOwn([{ id: `cua-ban-${made.toString(36)}`, title: x.title, sentences: vi.map((s, i) => ({ vi: s, model: en[i] })) }]);
+  });
+}
 
 const SCHEMA: JsonSchema = {
   type: 'object',
