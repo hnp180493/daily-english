@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { mark, points } from '../core/explain';
 import { TOPICS, type Frame, type Grade, type Seg } from '../core/types';
+import { Icon } from './Icon';
 import { onToast } from './press';
 
 /** "*take* là đem đi": what stands between stars is English and bold. */
@@ -74,4 +75,19 @@ export function Choice<T extends string | number>({ label, value, options, onPic
       {options.map(([v, text]) => <button key={v} type="button" aria-pressed={v === value} onClick={() => onPick(v)}>{text}</button>)}
     </div>
   );
+}
+
+/** The words of a button; while it works, three dots in their place, so the button keeps its size. */
+export function Label({ busy, children }: { busy: boolean; children: string }) {
+  return <span className={busy ? 'label busy' : 'label'}><span>{children}</span>{busy && <span className="dots" aria-hidden="true"><i /><i /><i /></span>}</span>;
+}
+
+/** What the AI is doing, under the box it reads. A slow answer gets a second line, so nobody thinks the app hangs. */
+export function Thinking({ line, late }: { line: string; late: string }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 7000);
+    return () => clearTimeout(t);
+  }, []);
+  return <span className="thinking"><Icon name="spark" size={18} /><span key={String(slow)}>{slow ? late : line}</span></span>;
 }

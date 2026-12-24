@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAiStatus } from '../core/ai';
 import { cutSentences, makeOwnText, OWN_MAX_CHARS, OWN_MAX_SENTENCES, ownTexts } from '../core/ownText';
 import { stored } from '../core/store';
+import { Label, Thinking } from '../ui/bits';
 import { go } from '../ui/nav';
 
 const draft = stored<string>('own-draft', (r) => (typeof r === 'string' ? r : ''));
@@ -40,9 +41,9 @@ export default function OwnTextPage() {
       <p className="lead">Dán vài câu bạn thật sự muốn nói được: tin nhắn, email, chuyện kể. App tách từng câu, AI soạn câu mẫu.</p>
       {ai ? (
         <>
-          <textarea className="paste" rows={7} maxLength={OWN_MAX_CHARS} aria-label="Đoạn tiếng Việt" placeholder="Hôm nay mình…" value={text} onChange={(e) => { draft.set(e.target.value); setError(''); }} />
-          <p className="note" role="status">{error || (n ? `${n} câu` : '')}</p>
-          <button type="button" className="go" aria-disabled={busy} onClick={() => void make()}>{busy ? 'AI đang soạn…' : 'Soạn câu để dịch'}</button>
+          <textarea className="paste" rows={7} maxLength={OWN_MAX_CHARS} aria-label="Đoạn tiếng Việt" placeholder="Hôm nay mình…" value={text} readOnly={busy} onChange={(e) => { draft.set(e.target.value); setError(''); }} />
+          <p className="note" role="status">{busy ? <Thinking line={`AI đang soạn ${n} câu mẫu`} late="Đoạn dài thì lâu hơn, bạn chờ chút nha" /> : error || (n ? `${n} câu` : '')}</p>
+          <button type="button" className="go" aria-disabled={busy} onClick={() => void make()}><Label busy={busy}>Soạn câu để dịch</Label></button>
         </>
       ) : (
         <><p className="tip">Phần này cần AI soạn câu mẫu, mà app chưa có key nào. Key Gemini lấy miễn phí, dán một lần là xong.</p><a className="go" href="#/cai-dat">Thêm key AI</a></>
