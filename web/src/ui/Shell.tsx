@@ -8,6 +8,8 @@ import { Icon, Mark, type IconName } from './Icon';
 const PAGES: readonly (readonly [to: string, label: string, icon: IconName])[] = [['', 'Hôm nay', 'today'], ['bai', 'Kho bài', 'library'], ['on-tap', 'Ôn tập', 'review'], ['tien-do', 'Tiến độ', 'progress']];
 /** Daily Listening (its old name, still in many comments here: Nghe Nối Âm), served by another repository under this site's address. The whole address, so it also works from localhost. */
 const LISTENING_URL = 'https://dailyenglish.qzz.io/english-listening/';
+/** Its lesson pages anyone can read (also what search engines find them by). */
+const LISTENING_LESSONS_URL = `${LISTENING_URL}bai-hoc/`;
 /** As at the foot of the old site. */
 const YEAR = new Date().getFullYear();
 const EMAIL = 'phuochnsw@gmail.com';
@@ -41,6 +43,7 @@ export function Shell({ here, children }: { here: string; children: ReactNode })
           <span>Góp ý hay báo lỗi</span>
           <a href={`mailto:${EMAIL}`}><Icon name="mail" size={18} />{EMAIL}</a>
           <a href={FANPAGE} target="_blank" rel="noopener noreferrer"><Icon name="facebook" size={18} />Facebook</a>
+          <a href={LISTENING_LESSONS_URL}><Icon name="listen" size={18} />Bài học luyện nghe</a>
           <small>© {YEAR} Daily English</small>
         </footer>
       </div>
