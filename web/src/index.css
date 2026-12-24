@@ -81,6 +81,10 @@ a.who{display:grid;place-items:center;min-height:34px;width:34px;height:34px;pad
   .foot{margin-top:auto;padding-top:20px}.foot a,.foot .who{min-height:36px;font-size:15px}
 }
 
+.end{display:flex;flex-wrap:wrap;align-items:center;gap:0 26px;max-width:1120px;margin:64px auto 0;padding-top:14px;border-top:1px solid var(--border);zoom:var(--wide);color:var(--text-muted);font-size:15px}
+.end a{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--text);text-decoration:none}.end a:hover{text-decoration:underline}
+@media (min-width:641px){.end small{margin-left:auto}}@media (max-width:640px){.end>span,.end small{flex:1 0 100%}}
+
 /* ── buttons ── */
 .go,.key{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:58px;padding:0 24px;border:0;border-radius:14px;background:var(--key);font-weight:500;text-decoration:none;white-space:nowrap}
 .key:hover{background:var(--key-hover)}

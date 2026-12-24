@@ -8,6 +8,10 @@ import { Icon, Mark, type IconName } from './Icon';
 const PAGES: readonly (readonly [to: string, label: string, icon: IconName])[] = [['', 'Hôm nay', 'today'], ['bai', 'Kho bài', 'library'], ['on-tap', 'Ôn tập', 'review'], ['tien-do', 'Tiến độ', 'progress']];
 /** Daily Listening (its old name, still in many comments here: Nghe Nối Âm), served by another repository under this site's address. The whole address, so it also works from localhost. */
 const LISTENING_URL = 'https://dailyenglish.qzz.io/english-listening/';
+/** As at the foot of the old site. */
+const YEAR = new Date().getFullYear();
+const EMAIL = 'phuochnsw@gmail.com';
+const FANPAGE = 'https://www.facebook.com/profile.php?id=100063987783234';
 
 export function Shell({ here, children }: { here: string; children: ReactNode }) {
   const p = progress.use();
@@ -31,7 +35,15 @@ export function Shell({ here, children }: { here: string; children: ReactNode })
         <AccountMark />
         <a className="tool" href="#/cai-dat" aria-label="Cài đặt" aria-current={cur('cai-dat')}><Icon name="settings" size={22} /></a>
       </header>
-      <div className="stage">{children}</div>
+      <div className="stage">
+        {children}
+        <footer className="end">
+          <span>Góp ý hay báo lỗi</span>
+          <a href={`mailto:${EMAIL}`}><Icon name="mail" size={18} />{EMAIL}</a>
+          <a href={FANPAGE} target="_blank" rel="noopener noreferrer"><Icon name="facebook" size={18} />Facebook</a>
+          <small>© {YEAR} Daily English</small>
+        </footer>
+      </div>
       <nav className="tabs" aria-label="Trang">
         {PAGES.map(([to, label, icon]) => <a key={to} href={`#/${to}`} aria-current={cur(to)}><span className="tab-i"><Icon name={icon} size={22} />{count(to)}</span>{label}</a>)}
         <a href={LISTENING_URL} aria-label="Daily Listening, luyện nghe tiếng Anh"><span className="tab-i"><Icon name="listen" size={22} /></span>Listening</a>
