@@ -76,6 +76,7 @@ export function currentPassage(level: Level, p: Progress): Passage | null {
 /** Reviews in a day's session; more of them once they pile up. */
 const REVIEW_MAX = 6;
 const REVIEW_MANY = 10;
+const REVIEW_PILE = 20;
 const SHORT_MAX = 3;
 /** Card ids as sentences to show; cards of a text that is gone are left out. */
 export const cardsToItems = (cards: string[], p: Progress): string[] =>
@@ -95,14 +96,16 @@ export function dayPlan(level: Level, perDay: number, p: Progress, day: Day = da
   const due = cardsToItems(dueIds(p, day), p);
   const review = due.slice(0, due.length > REVIEW_MANY ? REVIEW_MANY : REVIEW_MAX);
   const passage = currentPassage(level, p);
-  // sentences met for the first time today; reviews take nothing from the day's new ones
+  // reviews take nothing from the day's new ones, until so many wait that new ones would only add to the pile
+  const most = due.length > REVIEW_PILE ? Math.ceil(perDay / 2) : perDay;
+  // sentences met for the first time today
   const before = new Set(p.log.filter((t) => t.day < day).map((t) => t.id));
   const doneToday = new Set(p.log.filter((t) => t.day === day && t.id.startsWith('s:') && !before.has(t.id)).map((t) => t.id)).size;
   let fresh: string[] = [];
-  if (passage && (more || doneToday < perDay)) {
+  if (passage && (more || doneToday < most)) {
     const left = sentenceIds(passage).filter((id) => !p.seen[id]);
     // one sentence alone at the end of a passage is taken along
-    fresh = left.length <= perDay + 1 ? left : left.slice(0, perDay);
+    fresh = left.length <= most + 1 ? left : left.slice(0, most);
   }
   const inReview = new Set(review.map((id) => find(id)?.frame?.id));
   const frames = [...new Set(fresh.flatMap((id) => find(id)?.frame ?? []))].filter((f) => !inReview.has(f.id)).slice(0, SHORT_MAX);

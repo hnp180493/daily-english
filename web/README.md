@@ -7,7 +7,7 @@ Dịch câu tiếng Việt đời thường sang tiếng Anh, để các mẫu c
 
 ## Chỗ nào có gì
 
-- `src/content/`: 72 mẫu câu (`frames.ts`, mỗi mẫu 4 câu ngắn) và 31 đoạn văn theo 4 cấp (`level1.ts` … `level4.ts`). `{a|b|}` trong một câu mẫu là các cách nói đều đúng. `content.test.ts` soát mọi câu: đừng sửa bài mà không chạy nó.
+- `src/content/`: 72 mẫu câu (`frames.ts`, mỗi mẫu 4 câu ngắn) và 131 đoạn văn theo 4 cấp, 10 chủ đề: 31 đoạn đầu ở `level1.ts` … `level4.ts`, 100 đoạn sau ở `themes/<chủ đề>.ts`. `{a|b|}` trong một câu mẫu là các cách nói đều đúng. `content.test.ts` soát mọi câu: đừng sửa bài mà không chạy nó.
 - `src/core/grade.ts`: chấm không cần AI. Đúng khi trùng một đáp án; sai khi trúng lỗi hay gặp đã ghi trong bài; còn lại nói thật là chưa chắc. `aiGrade.ts` chỉ được gọi cho phần còn lại đó, khi người học bấm Kiểm tra. AI trả lời từng dòng (câu sửa trước, lý do sau) để màn hình hiện dần, không phải đợi hết.
 - `src/core/explain.ts`: ghép mỗi chỗ sửa với lý do của nó, và tìm mẫu câu trong câu mẫu để tô màu.
 - `src/ui/Lessons.tsx`, `lessonView.ts`, `art.ts`: chọn cấp, chọn bài, tiến độ từng bài, hình của từng cấp và từng bài. Bài mới không có hình trong `art.ts` thì dùng hình quyển sách.

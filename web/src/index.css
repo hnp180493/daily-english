@@ -166,6 +166,12 @@ a.who{display:grid;place-items:center;min-height:34px;width:34px;height:34px;pad
 .lv b,.lv small{display:block}.lv b{font-size:19px;line-height:1.3}.lv small{font-size:14px;line-height:1.45;color:var(--text-muted);font-variant-numeric:tabular-nums}
 .lv .meter{position:absolute;inset:auto 0 0;height:5px;border-radius:0}
 .lv-note{margin-top:12px;color:var(--text-muted);font-size:15px;text-wrap:pretty}
+.themes{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.themes button{display:inline-flex;flex:none;align-items:center;min-height:44px;padding:0 14px;border:0;border-radius:14px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--card-line);font-size:15px;font-weight:500;white-space:nowrap}
+.themes button:hover{background:var(--key)}
+.themes button[aria-pressed=true]{background:var(--text);color:var(--bg);box-shadow:none}
+@media (max-width:640px){.themes{flex-wrap:nowrap;margin-inline:calc(-1*var(--pad));padding:2px var(--pad);overflow-x:auto;scrollbar-width:none}}
+.themes+.choice{margin-top:14px}
 .lv-note+.choice{margin-top:14px}.lv-note+.cards,.choice+.cards{margin-top:16px}
 .none{margin-top:26px}
 
@@ -181,6 +187,8 @@ a.who{display:grid;place-items:center;min-height:34px;width:34px;height:34px;pad
 .pair span{display:block}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;margin-top:24px}
 h2+.cards{margin-top:16px}
+/* no hole at the end of the last row: its cards share the width */
+@media (min-width:1000px){.cards{display:flex;flex-wrap:wrap}.cards>li{flex:1 1 300px}.cards>li:first-child:nth-last-child(4),.cards>li:first-child:nth-last-child(4)~li{flex-basis:45%}}
 .card{position:relative;display:flex;flex-direction:column;gap:10px;width:100%;height:100%;padding:18px 20px;overflow:hidden;border:0;text-align:left;border-radius:20px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--card-line);text-decoration:none;transition:translate .18s,box-shadow .18s,background .18s}
 .card:hover{translate:0 -3px;background:color-mix(in srgb,var(--lv) 6%,var(--surface));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--lv) 55%,transparent),0 14px 30px -16px color-mix(in srgb,var(--lv) 60%,transparent)}
 .card b{font-size:18px;line-height:1.35;letter-spacing:-.012em}
@@ -188,7 +196,7 @@ h2+.cards{margin-top:16px}
 .card .top-line{display:flex;align-items:center;gap:13px;color:var(--text)}.top-line b{flex:1;min-width:0}
 .card .art{color:var(--lv)}
 .card .start{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.card small{margin-top:auto;padding-top:4px;color:var(--text-muted)}.card small.ok{color:var(--ok)}
+.card small{margin-top:auto;padding-top:4px;color:var(--text-muted)}.card .stand{display:flex;justify-content:space-between;gap:12px}.card .stand span{font-size:14px}.card .stand i{flex:none;font-style:normal}.card small.ok{color:var(--ok)}
 .card.is-half{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--lv) 40%,transparent)}
 .tick{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ok);color:var(--bg)}
 .card>b[lang]{color:var(--en)}
@@ -310,5 +318,5 @@ input[type=radio]{accent-color:var(--accent);width:18px;height:18px;margin:0}
   .pts li,.sample{padding:14px 16px}.verdict>i{width:40px;height:40px}.ring{width:120px;height:120px}
 }
 @media (max-width:640px){.home .demo{display:none}.lv{gap:8px}.lv button{flex-direction:column;gap:7px;padding:12px 2px 15px;text-align:center}.lv .art{width:40px;height:40px}.lv b{font-size:15px}.lv small{font-size:13px}.home .job .say{margin-top:4px}.job-go{margin-top:22px}.pick{margin-top:32px;padding-top:24px}}
-@media (max-width:360px){.week{gap:6px}.bar-top{gap:0}.bar-top .brand{gap:8px;font-size:16px}.dock .go,.dock .key{padding-inline:10px;gap:6px}.dock .go .icon{display:none}.tabs a{font-size:13px}.choice button{padding:0 8px}}
+@media (max-width:360px){.week{gap:6px}.bar-top{gap:0}.bar-top .brand{gap:8px;font-size:16px}.dock .go,.dock .key{padding-inline:10px;gap:6px}.dock .go .icon{display:none}.tabs a{font-size:13px}.choice button{padding:0 6px;font-size:14px}}
 @media (max-width:640px) and (max-height:520px){.dock .go,.dock .key{min-height:50px}.dock-in{padding-block:8px}}

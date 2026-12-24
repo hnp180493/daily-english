@@ -23,7 +23,8 @@ export const sameWords = (a: string, b: string): boolean => {
   return keysOf(a).some((k) => kb.has(k));
 };
 
-const bare = (w: string): string => w.toLowerCase().replace(/[’‘]/g, "'").replace(/^[^a-z0-9']+|[^a-z0-9']+$/gi, '');
+/** Typed without its marks (cafe, Da Lat) a word is the same word. */
+const bare = (w: string): string => w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[’‘]/g, "'").replace(/^[^a-z0-9']+|[^a-z0-9']+$/gi, '');
 const tail = (w: string): string => /[^A-Za-z0-9'’"“”)]+$/.exec(w)?.[0] ?? '';
 
 /** Joins neighbours of a kind, so "a wrong, b wrong" is one mark. */
@@ -120,6 +121,18 @@ function find(words: readonly Word[], slip: Slip): Hit | null {
   return best;
 }
 
+/** A correction may begin or end with words the learner has right beside the mistake ("too" + "lazy to" → "too lazy to"): they are part of it, not said twice. */
+function widen(hits: Hit[], words: readonly Word[]): void {
+  hits.forEach((h, n) => {
+    const right = readings(h.slip.right, true)[0].map((x) => x.w);
+    const same = (at: number, from: number, count: number) => right.slice(from, from + count).every((x, i) => words[at + i].w === x);
+    const before = Math.min(h.from - (hits[n - 1]?.to ?? 0), right.length);
+    const after = Math.min((hits[n + 1]?.from ?? words.length) - h.to, right.length);
+    if (right[0] !== words[h.from].w) for (let k = before; k > 0; k--) if (same(h.from - k, 0, k)) { h.from -= k; break; }
+    if (right[right.length - 1] !== words[h.to - 1].w) for (let k = after; k > 0; k--) if (same(h.to, right.length - k, k)) { h.to += k; break; }
+  });
+}
+
 export const countText = (n: number): string => (n === 1 ? 'Sai 1 chỗ' : `Sai ${n} chỗ`);
 
 /** The known mistakes in a text; `whole` = putting them right gives an accepted answer. */
@@ -134,6 +147,7 @@ function slipsIn(s: Gradable, text: string): { segs: Seg[]; mistakes: Mistake[];
     }
     if (!hits.length) continue;
     hits.sort((a, b) => a.from - b.from);
+    widen(hits, words);
     const segs: Seg[] = [];
     const fixed: string[] = [];
     let w = 0;

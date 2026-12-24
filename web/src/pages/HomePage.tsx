@@ -1,11 +1,11 @@
-import { currentPassage, dayPlan, find, session, startSession, type Found } from '../core/plan';
+import { currentPassage, dayPlan, find, lesson, session, startSession, type Found } from '../core/plan';
 import { addDays, dayOf, progress, type Progress } from '../core/progress';
 import { change, settings } from '../core/settings';
-import type { Passage } from '../core/types';
+import { LEVELS, THEMES, type Passage } from '../core/types';
 import { Marked } from '../ui/bits';
 import { Icon } from '../ui/Icon';
-import { LessonCards, LevelNote, Levels, OwnCard } from '../ui/Lessons';
-import { lessonLevels, passagesOf, useLevel } from '../ui/lessonView';
+import { LessonCards, LevelNote, Levels, OwnCard, Themes } from '../ui/Lessons';
+import { lessonLevels, passagesOf, useFilter, useLevel, useTheme } from '../ui/lessonView';
 import { go } from '../ui/nav';
 import { PassageText } from '../ui/PassageText';
 
@@ -18,12 +18,20 @@ export default function HomePage() {
 function Pick() {
   const p = progress.use();
   const [level, pick] = useLevel();
+  const [theme, setTheme] = useTheme();
+  const [, setFilter] = useFilter();
+  const all = passagesOf(level, theme);
+  // the ones begun, then the ones not begun, then the finished ones
+  const rank = { half: 0, new: 1, done: 2 };
+  const first = all.map((x) => ({ x, r: rank[lesson(x, p).state] })).sort((a, b) => a.r - b.r).slice(0, 5).map((o) => o.x);
   return (
     <section className="pick">
       <h2>Chọn bài bạn thích</h2>
       <Levels value={level} onPick={pick} of={lessonLevels(p)} />
       <LevelNote level={level} />
-      <LessonCards list={passagesOf(level)}><OwnCard /></LessonCards>
+      <Themes value={theme} onPick={setTheme} />
+      <LessonCards list={first}><OwnCard /></LessonCards>
+      {all.length > first.length && <div className="links"><a href="#/bai" onClick={() => setFilter('all')}>Xem cả {all.length} bài cấp {LEVELS[level].toLowerCase()}{theme !== 'all' && `, ${THEMES[theme].toLowerCase()}`}<Icon name="next" size={18} /></a></div>}
     </section>
   );
 }

@@ -4,11 +4,11 @@ import { dropOwn, ownTexts } from '../core/ownText';
 import { find, lesson, passageById, sentenceIds, session, startLesson, startSession } from '../core/plan';
 import { progress, USABLE_STEP } from '../core/progress';
 import { hush, say } from '../core/say';
-import { LEVEL_IDS, LEVELS, type Level, type Passage, type Sentence } from '../core/types';
+import { LEVEL_IDS, LEVELS, THEMES, type Level, type Passage, type Sentence, type Theme } from '../core/types';
 import { Choice, Stars } from '../ui/bits';
 import { Icon } from '../ui/Icon';
-import { LessonCards, LevelNote, Levels, OwnCard, Stand } from '../ui/Lessons';
-import { FILTERS, lessonLevels, openLesson, passagesOf, useFilter, useLevel, type Filter } from '../ui/lessonView';
+import { LessonCards, LevelNote, Levels, OwnCard, Stand, Themes } from '../ui/Lessons';
+import { FILTERS, lessonLevels, openLesson, passagesOf, useFilter, useLevel, useTheme, type Filter } from '../ui/lessonView';
 import { go } from '../ui/nav';
 import { toast } from '../ui/press';
 
@@ -17,9 +17,10 @@ export default function LibraryPage({ tab }: { tab: 'bai' | 'mau' }) {
   const own = ownTexts.use();
   const [level, pick] = useLevel();
   const [filter, setFilter] = useFilter();
+  const [theme, setTheme] = useTheme();
   const frames = FRAMES.filter((f) => f.level === level);
   const fits = (x: Passage) => filter === 'all' || lesson(x, p).state === filter;
-  const list = passagesOf(level).filter(fits);
+  const list = passagesOf(level, theme).filter(fits);
   const mine = own.filter(fits);
   const step = (id: string) => p.cards[`f:${id}`]?.step ?? -1;
   const frameLevels = (l: Level) => {
@@ -37,8 +38,9 @@ export default function LibraryPage({ tab }: { tab: 'bai' | 'mau' }) {
       <LevelNote level={level} />
       {tab === 'bai' ? (
         <>
+          <Themes value={theme} onPick={setTheme} />
           <Choice label="Lọc bài" value={filter} options={FILTERS} onPick={setFilter} />
-          {list.length ? <LessonCards list={list} /> : <None filter={filter} level={level} pick={pick} />}
+          {list.length ? <LessonCards list={list} /> : <None filter={filter} level={level} theme={theme} pick={pick} />}
           {(mine.length > 0 || filter === 'all') && <><h2>Đoạn của bạn</h2><LessonCards list={mine}>{filter === 'all' && <OwnCard />}</LessonCards></>}
         </>
       ) : (
@@ -51,10 +53,10 @@ export default function LibraryPage({ tab }: { tab: 'bai' | 'mau' }) {
 }
 
 /** Nothing in this level fits the filter: which levels do have some. */
-function None({ filter, level, pick }: { filter: Filter; level: Level; pick: (l: Level) => void }) {
+function None({ filter, level, theme, pick }: { filter: Filter; level: Level; theme: Theme | 'all'; pick: (l: Level) => void }) {
   const p = progress.use();
-  const what = FILTERS.find(([f]) => f === filter)![1].toLowerCase();
-  const others = LEVEL_IDS.map((l) => ({ l, n: passagesOf(l).filter((x) => lesson(x, p).state === filter).length })).filter((o) => o.l !== level && o.n);
+  const what = [theme !== 'all' && `về ${THEMES[theme].toLowerCase()}`, filter !== 'all' && FILTERS.find(([f]) => f === filter)![1].toLowerCase()].filter(Boolean).join(' ');
+  const others = LEVEL_IDS.map((l) => ({ l, n: passagesOf(l, theme).filter((x) => filter === 'all' || lesson(x, p).state === filter).length })).filter((o) => o.l !== level && o.n);
   return (
     <div className="none">
       <p>Cấp {LEVELS[level].toLowerCase()} không có bài nào {what}.</p>
@@ -84,7 +86,7 @@ export function PassagePage({ id }: { id: string }) {
   };
   return (
     <main className="page">
-      <p className="path"><a href="#/bai">Kho bài</a>{x.own ? '' : `, cấp ${LEVELS[x.level].toLowerCase()}`}</p>
+      <p className="path"><a href="#/bai">Kho bài</a>{x.own ? '' : `, cấp ${LEVELS[x.level].toLowerCase()}${x.theme ? `, ${THEMES[x.theme].toLowerCase()}` : ''}`}</p>
       <div className={frames.length ? 'two' : undefined}>
         <section>
           <h1>{x.title}</h1>

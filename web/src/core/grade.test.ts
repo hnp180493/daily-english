@@ -50,6 +50,16 @@ it('strikes out only the words that are wrong', () => {
   ]);
 });
 
+it('never says twice what stands beside the mistake already', () => {
+  const lazy = { model: "She's just too lazy to put on her glasses.", also: [], slips: [{ wrong: 'lazy to putting glass', right: 'too lazy to put on her glasses', topic: 'dang-tu' as const, why: 'x' }] };
+  const g = gradeLocally(lazy, "She's just too lazy to putting glass.");
+  expect(g).toMatchObject({ head: 'Đúng ý, sai 1 chỗ', sure: true });
+  expect(g.segs).toEqual([{ same: "She's just too lazy to" }, { wrong: 'putting glass', right: 'put on her glasses.' }]);
+});
+it('a name typed without its marks is no mistake', () => {
+  for (const x of PASSAGES.flatMap((p) => p.sentences).filter((x) => /[^\x00-\x7f]/.test(x.model))) expect(isRight(x, x.model.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')), x.model).toBe(true);
+  expect(diffWords('We met at a cafe in Da Lat', 'We met at a café in Đà Lạt.').some((x) => 'wrong' in x)).toBe(false);
+});
 it('keys hit at random are never right, and need no AI', () => {
   const s = FRAMES.find((f) => f.id === 'end-up')!.drills[0];
   for (const t of ['fdsà', 'asdf qwer', 'Rốt cuộc tụi mình ở nhà', 'home']) expect(gradeLocally(s, t), t).toMatchObject({ verdict: 'bad', sure: true, head: 'Chưa ra câu dịch' });

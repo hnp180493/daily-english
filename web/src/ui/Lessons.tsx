@@ -1,10 +1,10 @@
 // Choosing a passage: the four levels with how far the learner is in each, and the passages of one as cards. On Hôm nay and in Kho bài.
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { FRAMES } from '../content';
 import { lesson, type Lesson } from '../core/plan';
 import { progress, type Progress } from '../core/progress';
 import { change, settings } from '../core/settings';
-import { LEVEL_IDS, LEVELS, type Level, type Passage } from '../core/types';
+import { LEVEL_IDS, LEVELS, THEME_IDS, THEMES, type Level, type Passage, type Theme } from '../core/types';
 import { BOOK, LESSON_ART, LEVEL_ART, PEN } from './art';
 import { Art, Icon } from './Icon';
 import { openLesson } from './lessonView';
@@ -24,6 +24,22 @@ export function Levels({ value, onPick, of }: { value: Level; onPick: (l: Level)
           </button>
         );
       })}
+    </div>
+  );
+}
+/** What the passages are about: one row to choose from, moved sideways on a phone. */
+export function Themes({ value, onPick }: { value: Theme | 'all'; onPick: (t: Theme | 'all') => void }) {
+  const row = useRef<HTMLDivElement>(null);
+  // the chosen one is in sight in the row (never moves the page)
+  useEffect(() => {
+    const r = row.current;
+    const on = r?.querySelector<HTMLElement>('[aria-pressed=true]');
+    if (r && on) r.scrollLeft += on.getBoundingClientRect().left - r.getBoundingClientRect().left - (r.clientWidth - on.offsetWidth) / 2;
+  }, [value]);
+  return (
+    <div className="themes" role="group" aria-label="Chủ đề" ref={row}>
+      <button type="button" aria-pressed={value === 'all'} onClick={() => onPick('all')}>Mọi chủ đề</button>
+      {THEME_IDS.map((t) => <button key={t} type="button" aria-pressed={value === t} onClick={() => onPick(t)}>{THEMES[t]}</button>)}
     </div>
   );
 }
@@ -54,7 +70,7 @@ export function LessonCard({ x, p }: { x: Passage; p: Progress }) {
     <>
       <span className="top-line"><Art d={x.own ? PEN : (LESSON_ART[x.id] ?? BOOK)} /><b>{x.title}</b>{l.state === 'done' && <i className="tick" aria-hidden="true"><Icon name="done" size={16} /></i>}</span>
       <span className="start">{x.sentences.map((s) => s.vi).join(' ')}</span>
-      <small className="stand"><Stand l={l} /></small>
+      <small className="stand"><span><Stand l={l} /></span>{x.theme && <i>{THEMES[x.theme]}</i>}</small>
       {l.state === 'half' && <i className="meter" aria-hidden="true"><i style={{ width: `${(l.seen / l.all) * 100}%` }} /></i>}
     </>
   );

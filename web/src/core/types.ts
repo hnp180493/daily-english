@@ -64,12 +64,18 @@ export type Drill = Pick<Sentence, 'vi' | 'model' | 'also'>;
 
 export type Level = 1 | 2 | 3 | 4;
 export const LEVELS: Record<Level, string> = { 1: 'Dễ', 2: 'Vừa', 3: 'Khó', 4: 'Rất khó' };
+/** What a passage is about, for choosing one. (A `Topic` is what a mistake is about.) */
+export const THEMES = { nha: 'Nhà cửa', viec: 'Công việc', an: 'Ăn uống', mua: 'Mua sắm', di: 'Đi lại', khoe: 'Sức khỏe', ban: 'Bạn bè', tien: 'Tiền bạc', giay: 'Dịch vụ', choi: 'Giải trí' } as const;
+export type Theme = keyof typeof THEMES;
+export const THEME_IDS = Object.keys(THEMES) as Theme[];
 export const LEVEL_IDS: readonly Level[] = [1, 2, 3, 4];
 
 export interface Passage {
   id: string;
   title: string;
   level: Level;
+  /** What it is about; the learner's own texts have none. */
+  theme?: Theme;
   sentences: readonly Sentence[];
   /** Made from the learner's own text. */
   own?: boolean;

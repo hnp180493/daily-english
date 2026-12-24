@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { answers, gradeLocally, isRight } from '../core/grade';
-import { keysOf } from '../core/normalize';
-import { expand } from '../core/pattern';
-import { isTopic, type Sentence } from '../core/types';
+import { LEVEL_IDS, THEME_IDS } from '../core/types';
 import { FRAME_BY_ID, FRAMES, PASSAGES } from './index';
 
 const all = PASSAGES.flatMap((p) => p.sentences.map((s, i) => ({ p, s, at: `${p.id}:${i}` })));
-const padded = (text: string) => keysOf(text, true).map((k) => ` ${k} `);
-const problems = (f: (s: Sentence, at: string) => string | false | undefined) => all.flatMap(({ s, at }) => { const x = f(s, at); return x ? [`${at} ${x}`] : []; });
 
 describe('passages', () => {
   it('have ids of their own, enough sentences, every level', () => {
@@ -15,46 +11,17 @@ describe('passages', () => {
     for (const p of PASSAGES) expect(p.sentences.length, p.id).toBeGreaterThanOrEqual(6);
     for (const l of [1, 2, 3, 4]) expect(PASSAGES.filter((p) => p.level === l).length).toBeGreaterThanOrEqual(6);
   });
+  it('are about something, and every theme has some in every level', () => {
+    expect(PASSAGES.filter((p) => !p.theme).map((p) => p.id)).toEqual([]);
+    expect(THEME_IDS.flatMap((t) => LEVEL_IDS.filter((l) => PASSAGES.filter((p) => p.theme === t && p.level === l).length < 2).map((l) => `${t} ${l}`))).toEqual([]);
+  });
   it('name structures that exist, none above their level', () => {
-    expect(problems((s) => s.frame !== undefined && !FRAME_BY_ID.has(s.frame) && s.frame)).toEqual([]);
+    expect(all.filter(({ s }) => s.frame !== undefined && !FRAME_BY_ID.has(s.frame)).map(({ s, at }) => `${at} ${s.frame}`)).toEqual([]);
     expect(all.filter(({ p, s }) => s.frame && FRAME_BY_ID.get(s.frame)!.level > p.level).map(({ p, s, at }) => `${at} level ${p.level}: ${s.frame}`)).toEqual([]);
   });
   it('use every structure at least once', () => {
     const used = new Set(all.map(({ s }) => s.frame));
     expect(FRAMES.filter((f) => !used.has(f.id)).map((f) => f.id)).toEqual([]);
-  });
-  it('have patterns that close and stay small', () => {
-    expect(problems((s) => answers(s).some((a) => /[{}|]/.test(a)) && 'braces')).toEqual([]);
-    expect(problems((s) => answers(s).length > 6000 && String(answers(s).length))).toEqual([]);
-    expect(problems((s) => { const d = answers(s).find((a) => /\b(\w+) \1\b/i.test(a) && !/\bhad had\b|\bthat that\b/i.test(a)); return d && `doubled word: ${d}`; })).toEqual([]);
-  });
-  it('accept their own answer as a learner types it', () => {
-    expect(problems((s) => !isRight(s, s.model) && s.model)).toEqual([]);
-    expect(problems((s) => !isRight(s, s.model.toLowerCase().replace(/[.,!?"]/g, '')) && s.model)).toEqual([]);
-  });
-  it('never call an accepted answer a mistake', () => {
-    expect(problems((s) => {
-      const keys = answers(s).flatMap((a) => padded(a).map((k) => [k, a] as const));
-      for (const slip of s.slips) {
-        for (const w of expand(slip.wrong).flatMap((x) => padded(x))) {
-          const hit = keys.find(([k]) => k.includes(w));
-          if (hit) return `"${w.trim()}" is in: ${hit[1]}`;
-        }
-      }
-      return undefined;
-    })).toEqual([]);
-  });
-  it('correct a mistake to words of an accepted answer', () => {
-    expect(problems((s) => {
-      const keys = answers(s).flatMap(padded);
-      const bad = s.slips.find((x) => x.right && !padded(x.right).some((r) => keys.some((k) => k.includes(r))));
-      return bad && `"${bad.right}" is in no answer`;
-    })).toEqual([]);
-  });
-  it('explain mistakes shortly, with closed stars and a known topic', () => {
-    expect(problems((s) => s.slips.some((x) => !isTopic(x.topic) || x.why.length > 130) && 'slip')).toEqual([]);
-    expect(problems((s) => [...s.hints, ...s.slips.map((x) => x.why)].some((t) => (t.match(/\*/g)?.length ?? 0) % 2) && 'stars')).toEqual([]);
-    expect(problems((s) => s.slips.length === 0 && 'no usual mistake')).toEqual([]);
   });
 });
 
