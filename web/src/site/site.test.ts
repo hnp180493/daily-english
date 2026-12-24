@@ -109,4 +109,11 @@ suite('what search engines are told', () => {
   it('is not covered by an address of the old site', () => {
     expect(oldLinks.split(/\r?\n/).filter((x) => x.startsWith(PAGES_DIR))).toEqual([]);
   });
+
+  it('never strikes out English that is right by itself', () => {
+    const shown = FRAMES.flatMap((f) => slipsOf(f)).map((x) => x.wrong.toLowerCase());
+    expect(shown.length).toBeGreaterThan(80);
+    expect(shown).not.toContain('it is not too far');
+    expect(shown).not.toContain('i look forward');
+  });
 });

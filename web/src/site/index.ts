@@ -56,6 +56,9 @@ const OWN: Record<string, readonly string[]> = { 'going-to': ['going'], comparis
 /** Structures about the past or the unreal. Elsewhere a slip in the tense alone ("have to" for "had to") is right English out of its story. */
 const PAST = new Set(['used-to', 'while-when', 'its-been', 'should-have', 'i-wish', 'if-had', 'if-not-for', 'must-have', 'about-time']);
 
+/** Right English that only misses its passage ("it's not too far"): marked there, never shown as a mistake on a page of its own. */
+const FINE = new Set(['it is not too far', 'i look forward']);
+
 /** The usual mistakes about the structure itself, from the passages it is met in. */
 export function slipsOf(f: Frame, max = 4): { wrong: string; right: string; why: string }[] {
   const key = new Set([...words(f.en).filter((w) => !COMMON.has(w)), ...(OWN[f.id] ?? [])]);
@@ -69,7 +72,7 @@ export function slipsOf(f: Frame, max = 4): { wrong: string; right: string; why:
       const said = words(x.why.split('*').filter((_, i) => i % 2).join(' ')).some((w) => here.has(w));
       if (!hits || !said) continue;
       const wrong = expand(x.wrong)[0];
-      if (out.some((o) => o.why === x.why || o.wrong === wrong)) continue;
+      if (FINE.has(wrong.toLowerCase()) || out.some((o) => o.why === x.why || o.wrong === wrong)) continue;
       out.push({ wrong, right: x.right, why: x.why });
     }
   }
@@ -80,7 +83,7 @@ export function slipsOf(f: Frame, max = 4): { wrong: string; right: string; why:
 export function describe(f: Frame): string {
   const d = f.drills[0];
   const example = `Ví dụ: “${d.vi}” là “${d.model}”`;
-  const name = `${f.en.replace(/ …$/, '')}: ${f.vi.replace(/…$/, '')}`;
+  const name = `${f.en.replace(/ …$/, '')}: ${f.vi.replace(/\s*…$/, '')}`;
   const all = `${name[0].toUpperCase()}${name.slice(1)}. ${plain(f.note)} ${example}`;
   if (all.length <= 165) return all;
   // too long for a result: as many sentences of the note as fit, at least one
@@ -212,7 +215,7 @@ export function homeExtras(title: string, description: string): { ld: string; no
     { '@type': 'WebApplication', name: SITE_NAME, url: SITE_URL, image: IMAGE, inLanguage: 'vi', description, applicationCategory: 'EducationalApplication', operatingSystem: 'Any', browserRequirements: 'Cần bật JavaScript', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'VND' } },
   ] };
   const noscript = `<main class="page"><h1>${esc(title)}</h1><p class="lead">${esc(description)}</p>
-<p class="lead">Có ${PASSAGES.length} bài theo bốn cấp, từ dễ tới rất khó: đi trễ, đi chợ, phỏng vấn, cãi nhau, mắc mưa. App chạy trong trình duyệt, miễn phí, cần bật JavaScript.</p>
+<p class="lead">Có ${PASSAGES.length} bài theo bốn cấp, từ dễ tới rất khó: đi trễ, ghé siêu thị, phỏng vấn, cãi nhau, mắc mưa. App chạy trong trình duyệt, miễn phí, cần bật JavaScript.</p>
 <h2><a href="${PAGES_DIR}/">${esc(listTitle())}</a></h2><ul class="rows">${groupsOf().map((x) => `<li><a href="${PAGES_DIR}/#${x.id}"><b>${esc(x.name)}</b></a></li>`).join('')}</ul>
 <p class="lead">Cùng nhà: <a href="${LISTENING.url}">${LISTENING.name}</a>, ${LISTENING.what}.</p></main>`;
   return { ld: jsonLd(ld), noscript };

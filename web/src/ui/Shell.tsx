@@ -43,6 +43,7 @@ export function Shell({ here, children }: { here: string; children: ReactNode })
           <span>Góp ý hay báo lỗi</span>
           <a href={`mailto:${EMAIL}`}><Icon name="mail" size={18} />{EMAIL}</a>
           <a href={FANPAGE} target="_blank" rel="noopener noreferrer"><Icon name="facebook" size={18} />Facebook</a>
+          <a href="./mau-cau/"><Icon name="library" size={18} />Các mẫu câu</a>
           <a href={LISTENING_LESSONS_URL}><Icon name="listen" size={18} />Bài học luyện nghe</a>
           <small>© {YEAR} Daily English</small>
         </footer>
