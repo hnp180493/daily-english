@@ -18,7 +18,7 @@ export interface Account {
   state: State;
   name: string;
   email: string;
-  /** Last time this browser and the account held the same. */
+  /** Last time this browser and the account held the same; 0 = nothing to keep yet. */
   at: number;
   why: string;
 }
@@ -181,7 +181,7 @@ async function one(): Promise<void> {
     seen = await round(user, remoteOf(user), place, seen, still);
     if (!still()) return;
     if (takeOldTexts(user)) soon();
-    show({ state: 'synced', at: Date.now() });
+    show({ state: 'synced', at: seen ? Date.now() : 0 }); // no row: nothing learned yet
   } catch (e) {
     seen = null;
     if (load()) timer = setTimeout(() => void syncNow(), RETRY_MS);
@@ -262,5 +262,5 @@ export async function startAccount(tell: (m: string) => void): Promise<void> {
   if (said) tell(said);
   if (!load()) return show({ ...start });
   await syncNow();
-  if (said === '' && shown.state === 'synced') tell('Đã đăng nhập. Tiến độ được lưu vào tài khoản.');
+  if (said === '' && shown.state === 'synced') tell('Đã đăng nhập. Tiến độ sẽ tự lưu vào tài khoản.');
 }

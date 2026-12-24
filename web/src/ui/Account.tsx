@@ -24,7 +24,7 @@ export function AccountRows() {
       </>
     );
   }
-  const line = a.state === 'syncing' ? 'Đang lưu…' : a.state === 'waiting' ? 'Đang mất mạng. Có mạng lại thì app tự lưu.' : a.state === 'failed' ? a.why : `Đã lưu vào tài khoản lúc ${clock(a.at)}.`;
+  const line = a.state === 'syncing' ? 'Đang lưu…' : a.state === 'waiting' ? 'Đang mất mạng. Có mạng lại thì app tự lưu.' : a.state === 'failed' ? a.why : a.at ? `Đã lưu vào tài khoản lúc ${clock(a.at)}.` : 'Chưa có tiến độ để lưu. Bạn chọn cấp hoặc dịch câu đầu tiên là app tự lưu.';
   const out = async () => {
     if (!window.confirm('Đăng xuất? Nghe Nối Âm mở cùng địa chỉ cũng đăng xuất theo. Tiến độ vẫn còn trên máy này.')) return;
     await signOut();
