@@ -2,7 +2,7 @@
 
 Dịch câu tiếng Việt đời thường sang tiếng Anh, để các mẫu câu hay gặp bật ra không cần nghĩ. Chạy hẳn trong trình duyệt, không cần máy chủ.
 
-- `npm run dev`: http://localhost:4300
+- `npm run dev`: http://localhost:4200 (cổng này Supabase đã cho phép đăng nhập, đừng đổi)
 - `npx tsc -b && npx oxlint && npx vitest run && npm run build`: kiểm tra trước khi giao
 
 ## Chỗ nào có gì
