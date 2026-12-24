@@ -160,10 +160,20 @@ function slipsIn(s: Gradable, text: string): { segs: Seg[]; mistakes: Mistake[];
   return best;
 }
 
+/** Not a try at the sentence at all: keys hit at random, or one word where a sentence is due. */
+function nonsense(s: Gradable, text: string): boolean {
+  if (splitWords(s.model).length < 3) return false;
+  const words = keysOf(text).flatMap((k) => k.split(' '));
+  if (new Set(splitWords(text)).size < 2) return true;
+  const known = new Set([...accepted(s)].flatMap((k) => k.split(' ')));
+  return !words.some((w) => known.has(w));
+}
+
 /** `sure`: nothing an AI could add. */
 export function gradeLocally(s: Gradable, text: string): Grade & { sure: boolean } {
   const typed = text.trim().replace(/\s+/g, ' ');
   if (isRight(s, typed)) return { verdict: 'ok', head: 'Đúng', segs: [{ same: typed }], mistakes: [], sure: true };
+  if (nonsense(s, typed)) return { verdict: 'bad', head: 'Chưa ra câu dịch', sub: 'Bạn xem câu mẫu rồi dịch lại nha.', segs: [{ wrong: typed, right: s.model }], mistakes: [], sure: true };
   const known = slipsIn(s, typed);
   if (known) {
     const n = known.mistakes.length;

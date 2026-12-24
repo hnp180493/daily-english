@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PASSAGES } from '../content';
+import { FRAMES, PASSAGES } from '../content';
 import { fromAi, gradeRequest } from './aiGrade';
 import { diffWords, gradeLocally, isRight } from './grade';
 import { cutSentences } from './ownText';
@@ -40,7 +40,7 @@ it('shows only what changed, punctuation aside', () => {
 
 it('a known mistake beside something unknown is told, and the rest is not vouched for', () => {
   const s = PASSAGES.find((p) => p.id === 'lam-o-nha')!.sentences[0];
-  expect(gradeLocally(s, 'I am working at my home since two years')).toMatchObject({ verdict: 'bad', sure: false, head: 'Có ít nhất 2 chỗ sai' });
+  expect(gradeLocally(s, 'I am working in the room since two years')).toMatchObject({ verdict: 'bad', sure: false, head: 'Có ít nhất 2 chỗ sai' });
 });
 
 it('strikes out only the words that are wrong', () => {
@@ -48,6 +48,12 @@ it('strikes out only the words that are wrong', () => {
   expect(gradeLocally(s, 'If we borrowed a little more back then, we will have a house now').segs).toEqual([
     { same: 'If we' }, { wrong: '', right: 'had' }, { same: 'borrowed a little more back then,' }, { wrong: 'we will', right: "we'd" }, { same: 'have a house now' },
   ]);
+});
+
+it('keys hit at random are never right, and need no AI', () => {
+  const s = FRAMES.find((f) => f.id === 'end-up')!.drills[0];
+  for (const t of ['fdsà', 'asdf qwer', 'Rốt cuộc tụi mình ở nhà', 'home']) expect(gradeLocally(s, t), t).toMatchObject({ verdict: 'bad', sure: true, head: 'Chưa ra câu dịch' });
+  expect(gradeLocally(s, 'We just stayed in')).toMatchObject({ verdict: 'unsure' });
 });
 
 describe('the AI answer', () => {

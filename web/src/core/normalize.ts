@@ -24,45 +24,61 @@ export interface Word {
 
 export const splitWords = (text: string): string[] => text.trim().split(/\s+/).filter(Boolean);
 
+/** One typed token: its words one after another, each with the ways it can be read. */
+function readToken(raw: string, next: string, own: boolean): string[][][] {
+  const out: string[][][] = [];
+  const typed = raw.toLowerCase().replace(/[’‘`´]/g, "'").normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+  const time = /^\W*(\d{1,2})(?:[:.h](\d{2}))?([ap])\.?m\W*$/.exec(typed) ?? /^\W*(\d{1,2})[:h](\d{2})()\W*$/.exec(typed);
+  if (time) {
+    const min = Number(time[2] ?? 0);
+    return [[[...numberWords(Number(time[1])), ...(min ? [...(min < 10 ? ['oh'] : []), ...numberWords(min)] : []), ...(time[3] ? [`${time[3]}m`] : [])]]];
+  }
+  for (const part of typed.replace(/\b([ap])\.m\.?/g, '$1m').split(/[^a-z0-9']+/)) {
+    let t = part.replace(/^'+|'+$/g, '');
+    if (!t) continue;
+    if (BARE.has(t)) t = `${t.slice(0, -1)}'t`;
+    else if (Object.hasOwn(BARE_WHOLE, t)) t = BARE_WHOLE[t];
+    if (/^\d+$/.test(t)) out.push([numberWords(Number(t))]);
+    else if (Object.hasOwn(WHOLE, t)) out.push([WHOLE[t].split(' ')]);
+    else if (/n't$/.test(t)) out.push([[t.slice(0, -3), 'not']]);
+    else if (/'(m|re|ve|ll)$/.test(t)) {
+      const [who, b] = t.split("'");
+      out.push([[who, { m: 'am', re: 'are', ve: 'have', ll: 'will' }[b]!]]);
+    } else if (/'d$/.test(t)) {
+      const who = t.slice(0, -2);
+      out.push(own ? [[who, /^(better|been)$/.test(next) ? 'had' : 'would']] : [[who, 'would'], [who, 'had']]);
+    } else if (/'s$/.test(t)) {
+      const who = t.slice(0, -2);
+      const subject = SUBJECTS.has(who);
+      out.push(own ? [subject ? [who, /^(been|got|had)$/.test(next) ? 'has' : 'is'] : [t]] : [[who, 'is'], [who, 'has'], ...(subject ? [] : [[t]])]);
+    } else out.push([[t]]);
+  }
+  return out;
+}
+/** The answers of a sentence are the same few words thousands of times over. */
+const known = new Map<string, string[][][]>();
+function tokenWays(raw: string, next: string, own: boolean): string[][][] {
+  const key = `${raw} ${raw.includes("'") || raw.includes('’') ? next : ''} ${own}`;
+  let ways = known.get(key);
+  if (!ways) {
+    if (known.size > 5000) known.clear();
+    known.set(key, (ways = readToken(raw, next, own)));
+  }
+  return ways;
+}
+
 /**
  * The words of a text, one list per way of reading it: a learner's "he's" is "he is" or "he has". `own`: an answer of
  * the content, read one way only ("has" before been / got / had, "is" elsewhere; 'd is "had" only before better / been).
  */
 export function readings(text: string, own = false): Word[][] {
   let lists: Word[][] = [[]];
-  const push = (at: number, ...ways: string[][]) => {
-    lists = lists.flatMap((l) => ways.map((way) => [...l, ...way.map((w) => ({ w, at }))]));
-  };
   const tokens = splitWords(text);
   tokens.forEach((raw, at) => {
     const next = (tokens[at + 1] ?? '').toLowerCase().replace(/[^a-z]/g, '');
-    const typed = raw.toLowerCase().replace(/[’‘`´]/g, "'").normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
-    const time = /^\W*(\d{1,2})(?:[:.h](\d{2}))?([ap])\.?m\W*$/.exec(typed) ?? /^\W*(\d{1,2})[:h](\d{2})()\W*$/.exec(typed);
-    if (time) {
-      const min = Number(time[2] ?? 0);
-      return push(at, [...numberWords(Number(time[1])), ...(min ? [...(min < 10 ? ['oh'] : []), ...numberWords(min)] : []), ...(time[3] ? [`${time[3]}m`] : [])]);
-    }
-    for (const part of typed.replace(/\b([ap])\.m\.?/g, '$1m').split(/[^a-z0-9']+/)) {
-      let t = part.replace(/^'+|'+$/g, '');
-      if (!t) continue;
-      if (BARE.has(t)) t = `${t.slice(0, -1)}'t`;
-      else if (Object.hasOwn(BARE_WHOLE, t)) t = BARE_WHOLE[t];
-      if (/^\d+$/.test(t)) push(at, numberWords(Number(t)));
-      else if (Object.hasOwn(WHOLE, t)) push(at, WHOLE[t].split(' '));
-      else if (/n't$/.test(t)) push(at, [t.slice(0, -3), 'not']);
-      else if (/'(m|re|ve|ll)$/.test(t)) {
-        const [a, b] = t.split("'");
-        push(at, [a, { m: 'am', re: 'are', ve: 'have', ll: 'will' }[b]!]);
-      } else if (/'d$/.test(t)) {
-        const who = t.slice(0, -2);
-        if (own) push(at, [who, /^(better|been)$/.test(next) ? 'had' : 'would']);
-        else push(at, [who, 'would'], [who, 'had']);
-      } else if (/'s$/.test(t)) {
-        const who = t.slice(0, -2);
-        const subject = SUBJECTS.has(who);
-        if (own) push(at, subject ? [who, /^(been|got|had)$/.test(next) ? 'has' : 'is'] : [t]);
-        else push(at, [who, 'is'], [who, 'has'], ...(subject ? [] : [[t]]));
-      } else push(at, [t]);
+    for (const ways of tokenWays(raw, next, own)) {
+      if (ways.length === 1) for (const l of lists) for (const w of ways[0]) l.push({ w, at });
+      else lists = lists.flatMap((l) => ways.map((way) => [...l, ...way.map((w) => ({ w, at }))]));
     }
     if (lists.length > 32) lists = lists.slice(0, 32);
   });
