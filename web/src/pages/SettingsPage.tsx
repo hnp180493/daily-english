@@ -61,7 +61,7 @@ function Ai() {
   const now = config.defaultTextProvider === NO_TEXT_PROVIDER ? NO_TEXT_PROVIDER : (status.text?.id ?? NO_TEXT_PROVIDER);
   return (
     <>
-      <p className="muted">Không có AI, app vẫn chấm được câu nằm trong các đáp án có sẵn và lỗi hay gặp. Có AI thì câu nào cũng chấm được. Key chỉ nằm trên máy này, dùng chung với Nghe Nối Âm nếu mở cùng địa chỉ.</p>
+      <p className="muted">Không có AI, app vẫn chấm được câu nằm trong các đáp án có sẵn và lỗi hay gặp. Có AI thì câu nào cũng chấm được. Key chỉ nằm trên máy này, dùng chung với Daily Listening nếu mở cùng địa chỉ.</p>
       {providers.length > 0 && (
         <ul className="rows">
           {providers.map((x) => (
@@ -69,7 +69,7 @@ function Ai() {
               <label><input type="radio" name="ai" checked={now === x.id} onChange={() => setDefaultProvider('text', x.id)} /> {x.label} <span className="muted">{x.model}{x.apiKey ? `, ${maskKey(x.apiKey)}` : ''}</span></label>
               <span className="links tight">
                 <button type="button" onClick={() => void testProvider(x.id).then((r) => toast(r.message))}>Thử</button>
-                <button type="button" onClick={() => window.confirm(`Xóa ${x.label}? Nghe Nối Âm trên cùng địa chỉ cũng mất key này.`) && removeProvider(x.id)}>Xóa</button>
+                <button type="button" onClick={() => window.confirm(`Xóa ${x.label}? Daily Listening trên cùng địa chỉ cũng mất key này.`) && removeProvider(x.id)}>Xóa</button>
               </span>
             </li>
           ))}

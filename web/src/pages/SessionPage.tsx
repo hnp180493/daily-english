@@ -220,6 +220,8 @@ function One({ s, f }: { s: Session; f: Found }) {
   const secs = entry?.think !== undefined && f.short && !again ? Math.max(1, Math.round(entry.think / 1000)) : 0;
   const fixed = grade?.segs.map((x) => ('same' in x ? x.same : x.right)).filter(Boolean).join(' ') ?? '';
   const sample = <Sample label="Câu mẫu" sentence={sameWords(fixed, q.model) ? undefined : q.model} frame={f.frame} note />;
+  // keys hit at random, the Vietnamese copied: there is nothing to go through, and nothing to insist on
+  const notATry = grade?.verdict === 'bad' && !live && !grade.mistakes.length && gradeLocally(q, typed).sure;
   let mid;
   let dock;
   if (step === 'skipped' || !grade) {
@@ -235,6 +237,9 @@ function One({ s, f }: { s: Session; f: Found }) {
       </>
     );
     dock = <>{key('Nghe', () => speak(typed), 'say')}{goBtn(nextLabel, next)}</>;
+  } else if (notATry) {
+    mid = <>{head(grade.head, grade.sub, 'bad')}<p className="fix" lang="en"><del>{typed}</del></p><Sample label="Câu mẫu" sentence={q.model} frame={f.frame} note /></>;
+    dock = <>{key('Nghe', () => speak(q.model), 'say')}{(entry?.misses ?? 0) > 1 ? <>{key('Dịch lại', tryAgain)}{goBtn(nextLabel, next)}</> : <>{key(nextLabel, next)}{goBtn('Dịch lại', tryAgain, 'again')}</>}</>;
   } else if (grade.verdict === 'bad') {
     const count = (t: string) => t.split(/\s+/).filter(Boolean).length;
     const kept = grade.segs.reduce((n, x) => n + ('same' in x ? count(x.same) : 0), 0);

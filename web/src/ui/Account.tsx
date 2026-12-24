@@ -27,14 +27,14 @@ export function AccountRows() {
     const busy = a.state === 'entering';
     return (
       <>
-        <p className="muted">{a.state === 'ended' ? 'Phiên đăng nhập đã hết hạn. Tiến độ vẫn còn trên máy này.' : 'Đăng nhập thì tiến độ đi theo bạn sang máy khác. Dùng chung tài khoản với Nghe Nối Âm.'}</p>
+        <p className="muted">{a.state === 'ended' ? 'Phiên đăng nhập đã hết hạn. Tiến độ vẫn còn trên máy này.' : 'Đăng nhập thì tiến độ đi theo bạn sang máy khác. Dùng chung tài khoản với Daily Listening.'}</p>
         <button type="button" className="key in" aria-disabled={busy} onClick={() => !busy && void signIn()}>{busy ? 'Đang mở Google…' : 'Đăng nhập bằng Google'}</button>
       </>
     );
   }
   const line = a.state === 'syncing' ? 'Đang lưu…' : a.state === 'waiting' ? 'Đang mất mạng. Có mạng lại thì app tự lưu.' : a.state === 'failed' ? a.why : a.at ? `Đã lưu vào tài khoản lúc ${clock(a.at)}.` : 'Chưa có tiến độ để lưu. Bạn chọn cấp hoặc dịch câu đầu tiên là app tự lưu.';
   const out = async () => {
-    if (!window.confirm('Đăng xuất? Nghe Nối Âm mở cùng địa chỉ cũng đăng xuất theo. Tiến độ vẫn còn trên máy này.')) return;
+    if (!window.confirm('Đăng xuất? Daily Listening mở cùng địa chỉ cũng đăng xuất theo. Tiến độ vẫn còn trên máy này.')) return;
     await signOut();
     toast('Đã đăng xuất.');
   };

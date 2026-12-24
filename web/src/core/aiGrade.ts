@@ -100,7 +100,7 @@ export function readLines(text: string, whole: boolean): Answer | null {
 /** `onPart` gets the grade as soon as the corrected sentence is there, and again with every piece of a reason. */
 export async function gradeWithAi(f: Found, text: string, signal?: AbortSignal, onPart?: (g: Grade) => void): Promise<Grade> {
   const typed = text.trim().replace(/\s+/g, ' ');
-  const changed = (a: Answer | null): a is Answer => !!a && !a.right && !sameWords(typed, a.corrected);
+  const changed = (a: Answer | null): boolean => !!a && !a.right && !sameWords(typed, a.corrected);
   let got = '';
   try {
     const r = await aiStream(
@@ -109,7 +109,7 @@ export async function gradeWithAi(f: Found, text: string, signal?: AbortSignal, 
       (_, soFar) => {
         got = soFar;
         const a = readLines(soFar, false);
-        if (changed(a)) onPart?.(fromAi(typed, a));
+        if (a && changed(a)) onPart?.(fromAi(typed, a));
       },
       { timeoutMs: 20_000 },
     );
@@ -120,7 +120,7 @@ export async function gradeWithAi(f: Found, text: string, signal?: AbortSignal, 
   }
   const a = readLines(got, true);
   if (!a) throw new Error('AI trả lời trống.');
-  // "wrong", and then nothing put right: that is no answer, and never a "Đúng"
-  if (!a.right && a.mistakes.length && !changed(a)) return gradeLocally(f.sentence, typed);
+  // no OK, and yet nothing put right: that is no answer, and never a "Đúng"
+  if (!a.right && !changed(a) && (a.mistakes.length || a.corrected === typed)) return gradeLocally(f.sentence, typed);
   return fromAi(typed, a);
 }
