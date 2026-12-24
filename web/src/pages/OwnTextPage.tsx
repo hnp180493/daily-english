@@ -1,0 +1,52 @@
+import { useEffect, useRef, useState } from 'react';
+import { useAiStatus } from '../core/ai';
+import { cutSentences, makeOwnText, OWN_MAX_CHARS, OWN_MAX_SENTENCES, ownTexts } from '../core/ownText';
+import { stored } from '../core/store';
+import { go } from '../ui/nav';
+
+const draft = stored<string>('own-draft', (r) => (typeof r === 'string' ? r : ''));
+
+export default function OwnTextPage() {
+  const ai = useAiStatus().configured;
+  const text = draft.use();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const asking = useRef<AbortController | null>(null);
+  useEffect(() => () => asking.current?.abort(), []);
+  const n = cutSentences(text).length;
+
+  async function make() {
+    if (busy) return;
+    if (!n) return setError('Bạn chưa dán gì vào.');
+    if (n > OWN_MAX_SENTENCES) return setError(`Đoạn này ${n} câu, mỗi lần tối đa ${OWN_MAX_SENTENCES} câu. Bạn cắt bớt nha.`);
+    setBusy(true);
+    setError('');
+    const c = (asking.current = new AbortController());
+    try {
+      const p = await makeOwnText(text, c.signal);
+      if (c.signal.aborted) return;
+      ownTexts.set([p, ...ownTexts.get()]);
+      draft.set('');
+      go(`#/bai/${p.id}`);
+    } catch (e) {
+      if (!c.signal.aborted) setError(e instanceof Error ? e.message : 'AI chưa trả lời được. Bạn thử lại nha.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <main className="col page">
+      <h1>Dịch đoạn của bạn</h1>
+      <p className="muted">Dán vài câu bạn thật sự muốn nói được: tin nhắn, email, chuyện kể. App tách từng câu, AI soạn câu mẫu.</p>
+      {ai ? (
+        <>
+          <textarea className="paste" rows={7} maxLength={OWN_MAX_CHARS} aria-label="Đoạn tiếng Việt" placeholder="Hôm nay mình…" value={text} onChange={(e) => { draft.set(e.target.value); setError(''); }} />
+          <p className="note" role="status">{error || (n ? `${n} câu` : '')}</p>
+          <button type="button" className="go" aria-disabled={busy} onClick={() => void make()}>{busy ? 'AI đang soạn…' : 'Soạn câu để dịch'}</button>
+        </>
+      ) : (
+        <><p>Phần này cần AI, mà app chưa có key nào.</p><a className="go" href="#/cai-dat">Thêm key AI</a></>
+      )}
+    </main>
+  );
+}
