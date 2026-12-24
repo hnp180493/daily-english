@@ -174,7 +174,7 @@ export function readCallback(href: string): Callback {
 function callbackErrorMessage(raw: string): string {
   if (/access_denied|cancel/i.test(raw)) return 'Đã hủy đăng nhập Google.';
   // the server's words when its trigger refuse_signup_when_full turns a new account away (410 MB, docs/supabase-sync.md)
-  if (/database error (?:saving|creating) new user|signup_closed/i.test(raw)) return 'Chỗ lưu trên mạng đã đầy nên tạm thời không nhận tài khoản mới. Bạn vẫn học bình thường, bài học được lưu trên máy này.';
+  if (/database error (?:saving|creating) new user|signup_closed/i.test(raw)) return 'App đang tạm ngừng nhận tài khoản mới. Bạn cứ học tiếp, không cần đăng nhập. Tiến độ vẫn lưu trên máy này.';
   return 'Đăng nhập Google không thành công. Hãy thử lại.';
 }
 
