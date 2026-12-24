@@ -202,7 +202,7 @@ export const FRAMES: readonly Frame[] = [
     ['Sao không ai nói mình biết?', 'How come nobody told me?', 'How come {nobody|no one} told me?', "Why {did {nobody|no one} tell me|didn't {anyone|anybody} tell me|has {nobody|no one} told me}?"],
     ['Sao nó rẻ vậy?', "How come it's so cheap?", 'How come it is {so|this|that} cheap?', 'Why is it {so|this|that} cheap?'],
   ]),
-  f('how-about', 1, 'how about doing', 'hay là mình … đi', 'Rủ rê hay gợi ý. Sau *how about* là danh từ hay *-ing*.', [
+  f('how-about', 1, 'how about doing', 'hay là mình … đi', 'Rủ rê hay gợi ý. Sau *how about* là danh từ, *-ing*, hay cả câu ngắn: *How about we go?*', [
     ['Hay là mình ăn phở đi?', 'How about we get pho?', '{How|What} about {getting|having|eating|} pho?', 'How about we {get|have|eat} pho?', "Why don't we {get|have|eat} pho?", 'Let\'s {get|have|eat} pho.'],
     ['Thứ bảy thì sao?', 'How about Saturday?', '{How|What} about {on|} Saturday?'],
     ['Hay là đi xe buýt đi?', 'How about taking the bus?', '{How|What} about {taking {the|a} bus|going by bus}?', 'How about we take {the|a} bus?', "Why don't we take {the|a} bus?", "Let's take {the|a} bus."],
