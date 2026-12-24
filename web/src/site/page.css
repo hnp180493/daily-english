@@ -3,9 +3,9 @@
 .site-top{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;margin-bottom:32px}
 .site-top>a:last-child:not(.brand){display:inline-flex;align-items:center;min-height:44px;font-size:15px;font-weight:500;text-decoration:none}
 .site-top>a:last-child:hover{text-decoration:underline}
-.site-end{margin-top:64px;padding-top:22px;border-top:1px solid var(--border);color:var(--text-muted);font-size:15px}
+.site-end{margin-top:auto;padding-top:22px;border-top:1px solid var(--border);color:var(--text-muted);font-size:15px}
 .site-end p+p{margin-top:6px}
-.stage.site{padding:14px var(--pad) 48px}
+.stage.site{min-height:100dvh;padding:14px var(--pad) 28px}
 .site h2{font-size:22px;letter-spacing:-.018em}
 .site .page section{margin-top:44px}
 .site .job-go{gap:12px 20px}
@@ -24,7 +24,7 @@
 .jump a{display:inline-flex;align-items:center;min-height:40px;color:var(--text-muted)}.jump a:hover{color:var(--text)}
 .site .group{scroll-margin-top:20px}
 @media (min-width:900px){
-  .stage.site{padding:24px var(--pad) 56px}
+  .stage.site{padding:24px var(--pad) 28px}
   .site-top{margin-bottom:44px}
 }
 @media (min-width:1080px){
