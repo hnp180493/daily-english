@@ -173,15 +173,17 @@ export function readCallback(href: string): Callback {
 
 function callbackErrorMessage(raw: string): string {
   if (/access_denied|cancel/i.test(raw)) return 'Đã hủy đăng nhập Google.';
+  // the server's words when its trigger refuse_signup_when_full turns a new account away (410 MB, docs/supabase-sync.md)
+  if (/database error (?:saving|creating) new user|signup_closed/i.test(raw)) return 'Chỗ lưu trên mạng đã đầy nên tạm thời không nhận tài khoản mới. Bạn vẫn học bình thường, bài học được lưu trên máy này.';
   return 'Đăng nhập Google không thành công. Hãy thử lại.';
 }
 
-/** The page URL without the sign-in parameters, opened on Cài đặt. */
+/** The page URL without the sign-in parameters, opened on Cài đặt → Tài khoản: what the sign-in says is shown there. */
 export function cleanCallbackUrl(href: string): string {
   const u = new URL(href);
   for (const p of ['code', 'error', 'error_code', 'error_description', 'state', PORTABLE_FLAG]) u.searchParams.delete(p);
   const search = u.searchParams.toString();
-  return u.pathname + (search ? `?${search}` : '') + '#/settings';
+  return u.pathname + (search ? `?${search}` : '') + '#/settings?section=account';
 }
 
 // ───────────────────────── requests ─────────────────────────

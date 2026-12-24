@@ -62,7 +62,7 @@ export function Toasts() {
   }, []);
   useEffect(() => {
     if (!m) return;
-    const t = setTimeout(() => setM(''), 3200);
+    const t = setTimeout(() => setM(''), Math.max(3200, m.length * 75)); // a long message stays long enough to be read
     return () => clearTimeout(t);
   }, [m]);
   return <div className="toast" role="status" hidden={!m}>{m}</div>;
