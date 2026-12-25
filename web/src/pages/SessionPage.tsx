@@ -222,6 +222,8 @@ function One({ s, f }: { s: Session; f: Found }) {
   const sample = <Sample label="Câu mẫu" sentence={sameWords(fixed, q.model) ? undefined : q.model} frame={f.frame} note />;
   // keys hit at random, the Vietnamese copied: there is nothing to go through, and nothing to insist on
   const notATry = grade?.verdict === 'bad' && !live && !grade.mistakes.length && gradeLocally(q, typed).sure;
+  const count = (t: string) => t.split(/\s+/).filter(Boolean).length;
+  const kept = grade?.segs.reduce((n, x) => n + ('same' in x ? count(x.same) : 0), 0) ?? 0;
   let mid;
   let dock;
   if (step === 'skipped' || !grade) {
@@ -241,8 +243,6 @@ function One({ s, f }: { s: Session; f: Found }) {
     mid = <>{head(grade.head, grade.sub, 'bad')}<p className="fix" lang="en"><del>{typed}</del></p><Sample label="Câu mẫu" sentence={q.model} frame={f.frame} note /></>;
     dock = <>{key('Nghe', () => speak(q.model), 'say')}{(entry?.misses ?? 0) > 1 ? <>{key('Dịch lại', tryAgain)}{goBtn(nextLabel, next)}</> : <>{key(nextLabel, next)}{goBtn('Dịch lại', tryAgain, 'again')}</>}</>;
   } else if (grade.verdict === 'bad') {
-    const count = (t: string) => t.split(/\s+/).filter(Boolean).length;
-    const kept = grade.segs.reduce((n, x) => n + ('same' in x ? count(x.same) : 0), 0);
     const sub = grade.sub ?? (kept ? `${kept} trên ${count(typed)} từ của bạn dùng được.` : '');
     mid = (
       <>
@@ -260,7 +260,8 @@ function One({ s, f }: { s: Session; f: Found }) {
       </>
     );
   } else {
-    mid = <>{head(grade.head, grade.sub)}<Marked segs={grade.segs} />{sample}</>;
+    // nobody knows that it is wrong: another wording than the sample's is not struck out
+    mid = <>{head(grade.head, grade.sub)}{kept >= 0.7 * count(typed) ? <Marked segs={grade.segs} /> : <p className="fix" lang="en">{typed}</p>}<Sample label="Câu mẫu" sentence={q.model} frame={f.frame} note /></>;
     dock = <>{key('Mình dịch đúng', () => judge(true))}{key('Mình dịch sai', () => judge(false))}</>;
   }
   return screen(<><h1 className="asked">{q.vi}</h1>{mid}</>, dock);

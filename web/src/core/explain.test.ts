@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { FRAMES } from '../content';
-import { fromAi, readLines } from './aiGrade';
+import { fromAi, readAnswer } from './aiGrade';
 import { headOf, mark, points } from './explain';
+import type { Sentence } from './types';
 
 describe('an answer of the AI on the screen', () => {
   // what a learner really got on 2026-12-24: stars in the sentence, and a missing "to" called a missing idea
@@ -45,6 +46,8 @@ describe('an answer of the AI on the screen', () => {
 });
 
 describe('an answer that is still being written', () => {
+  const both = { vi: '', model: 'We ended up buying both.', also: [], hints: ['', ''], slips: [] } as Sentence;
+  const readLines = (text: string, whole: boolean, typed = 'finnaly I buy both') => readAnswer(text, whole, typed, both);
   const all = 'We ended up buying both.\ndung-tu | finnaly I | We ended up | *End up* là rốt cuộc.\nqua-khu | buy | buying | Sau *end up* là *buying*.';
   it('shows nothing before the corrected sentence is whole', () => {
     expect(readLines('We ended', false)).toBeNull();
@@ -57,7 +60,7 @@ describe('an answer that is still being written', () => {
   });
   it('knows a plain OK, and survives a code fence', () => {
     expect(readLines('OK', true)!.right).toBe(true);
-    expect(readLines('```\nI left.\n```', true)).toEqual({ right: false, corrected: 'I left.', mistakes: [] });
+    expect(readLines('```\nI left.\n```', true, 'I leave')).toEqual({ right: false, corrected: 'I left.', mistakes: [] });
   });
 });
 

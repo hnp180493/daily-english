@@ -9,7 +9,7 @@ export const LEVEL1 = [
     s('Dậy là gần tám giờ rồi.', 'It was almost eight when I woke up.',
       ["It was {already|} {almost|nearly|close to} {eight|eight o'clock|8 a.m.} {by the time|when} I {woke|got} up.", "When I {woke|got} up{,|} it was {already|} {almost|nearly|close to} {eight|eight o'clock|8 a.m.}.", "I {woke|got} up at {almost|nearly} {eight|eight o'clock|8 a.m.}.", "I didn't {wake|get} up until {almost|nearly} {eight|eight o'clock|8 a.m.}."],
       'Nói giờ thì bắt đầu bằng *it*.', 'gần tám giờ: *almost eight*', '',
-      ['it {is|has been}', 'it was', 'qua-khu', 'Kể chuyện sáng nay: *it was almost eight*.'], ['near eight', 'almost eight', 'dung-tu', 'Gần tới giờ nào đó là *almost* hay *nearly*.']),
+      ['it {is|has been}', 'it was', 'qua-khu', 'Kể chuyện sáng nay: *it was almost eight*.'], ['near eight', 'almost eight', 'dung-tu', 'Gần tới giờ nào đó là *almost* hay *nearly*.'], ['when I {wake|waked|waken} up', 'when I woke up', 'qua-khu', 'Chuyện sáng nay, xong rồi: *wake up* thành *woke up*.'], ['when I get up', 'when I got up', 'qua-khu', 'Chuyện sáng nay, xong rồi: *get up* thành *got up*.']),
     s('Còn phải chở thằng nhóc đi học nữa.', 'And I still had to take my son to school.',
       ['{And|But|Then|} I {still|also|} had to {take|drive} my {son|kid|boy|little boy|child} to school {too|as well|}.', '{And|But|Then|} I {still|also|} had to drop my {son|kid|boy|little boy|child} off at school {too|as well|}.', '{And|But|Then|} I {still|also|} had to drop off my {son|kid|boy|child} at school.'],
       'Chuyện đã qua, nên *have to* phải đổi.', 'chở con đi học: *take my son to school*', 'have-to',

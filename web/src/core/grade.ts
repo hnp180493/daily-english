@@ -24,7 +24,7 @@ export const sameWords = (a: string, b: string): boolean => {
 };
 
 /** Typed without its marks (cafe, Da Lat) a word is the same word. */
-const bare = (w: string): string => w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[’‘]/g, "'").replace(/^[^a-z0-9']+|[^a-z0-9']+$/gi, '');
+export const bare = (w: string): string => w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[’‘]/g, "'").replace(/^[^a-z0-9']+|[^a-z0-9']+$/gi, '');
 const tail = (w: string): string => /[^A-Za-z0-9'’"“”)]+$/.exec(w)?.[0] ?? '';
 
 /** Joins neighbours of a kind, so "a wrong, b wrong" is one mark. */
