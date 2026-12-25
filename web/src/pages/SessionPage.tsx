@@ -10,6 +10,8 @@ import { hush, say } from '../core/say';
 import { TOPICS, type Grade, type Passage } from '../core/types';
 import { Label, Marked, Points, Sample, Stars, Thinking } from '../ui/bits';
 import { Icon, type IconName } from '../ui/Icon';
+import { useKeys, type KeyName } from '../ui/keys';
+import { KeysHelp } from '../ui/KeysHelp';
 import { openLesson, passagesOf } from '../ui/lessonView';
 import { PassageText } from '../ui/PassageText';
 import { moved, toast, tooSoon } from '../ui/press';
@@ -39,6 +41,9 @@ const inEnglish = (s: Session, passage: Passage, seen: Record<string, unknown>) 
   return at < 0 ? !!seen[id] : at < s.i;
 };
 
+/** The key written on a button. The purple one has none: it is always Enter. */
+const SHOWN: Partial<Record<KeyName, string>> = { listen: 'Ctrl Space', skip: 'Ctrl ]', again: 'R', right: '1', wrong: '2' };
+
 type Step = 'ask' | 'checking' | 'done' | 'skipped';
 
 function One({ s, f }: { s: Session; f: Found }) {
@@ -52,7 +57,6 @@ function One({ s, f }: { s: Session; f: Found }) {
   const [grade, setGrade] = useState<Grade | null>(null);
   /** The verdict is on the screen, the AI is still writing its reasons. */
   const [live, setLive] = useState(false);
-  const [mine, setMine] = useState(false);
   const entry = s.log[s.i];
   const redo = !!entry;
   const [again, setAgain] = useState(false);
@@ -70,6 +74,7 @@ function One({ s, f }: { s: Session; f: Found }) {
     leave(session.get()!);
   };
 
+  useKeys();
   const caret = useKeepCaretSeen(box);
   useLayoutEffect(() => {
     moved();
@@ -101,7 +106,6 @@ function One({ s, f }: { s: Session; f: Found }) {
       setGrade(x);
       setStep('done');
     };
-    setMine(false);
     if (!local.sure && ai) {
       setStep('checking');
       const c = (asking.current = new AbortController());
@@ -147,11 +151,6 @@ function One({ s, f }: { s: Session; f: Found }) {
     setNote('');
     setStep('ask');
   }
-  function flip() {
-    const on = !mine;
-    setMine(on);
-    if (!again) put({ ...entry!, ok: on, mine: on || undefined });
-  }
   /** Nobody could tell: the learner compared and decides. */
   function judge(ok: boolean) {
     if (!entry) put({ ok, hint: hints > 0, misses: ok ? 0 : 1, ...(ok ? { mine: true } : {}) });
@@ -174,6 +173,7 @@ function One({ s, f }: { s: Session; f: Found }) {
         <a className="x" href={s.back} aria-label={`Thoát ${s.title}`}><Icon name="close" size={22} /><span className="cut">{s.title}</span></a>
         <div className="ticks" aria-hidden="true">{s.items.map((id, k) => <i key={id} className={k < s.i || (k === s.i && entry) ? 'on' : k === s.i ? 'at' : ''} />)}</div>
         <span className="muted count">{s.i + 1}/{s.items.length}</span>
+        <KeysHelp />
       </header>
       <main className="body">
         <div className="work">{work}</div>
@@ -202,20 +202,23 @@ function One({ s, f }: { s: Session; f: Found }) {
               }} />
             <p className="note" role="status">{busy ? <Thinking line="AI đang đọc câu của bạn" late="Lâu hơn thường lệ, bạn chờ chút nha" /> : note}</p>
             {!busy && <div className="links">
-              {hints < hintList.length && <button type="button" onClick={() => { session.set({ ...session.get()!, hints: hints + 1 }); setHints(hints + 1); setNote(''); }}><Icon name="hint" size={18} />{hints ? 'Gợi ý thêm' : 'Gợi ý'}</button>}
+              {hints < hintList.length && <button type="button" data-key="hint" onClick={() => { session.set({ ...session.get()!, hints: hints + 1 }); setHints(hints + 1); setNote(''); }}><Icon name="hint" size={18} />{hints ? 'Gợi ý thêm' : 'Gợi ý'}<kbd aria-hidden="true">Ctrl /</kbd></button>}
               {f.passage && <button type="button" className="narrow-only" onClick={() => setAll(!all)}>{all ? 'Thu gọn đoạn văn' : 'Xem cả đoạn'}</button>}
             </div>}
             {hints > 0 && <div className="hint">{hintList.slice(0, hints).map((h) => <p key={h}><Stars text={h} /></p>)}</div>}
       </>,
       <>
-        <button type="button" className="key" onClick={(e) => !tooSoon(e.detail) && (asking.current?.abort(), skip())}>Bỏ qua</button>
-        <button type="button" className="go" aria-disabled={busy} onClick={(e) => !busy && !tooSoon(e.detail) && void check()}><Label busy={busy}>Kiểm tra</Label></button>
+        <button type="button" className="key" data-key="skip" onClick={(e) => !tooSoon(e.detail) && (asking.current?.abort(), skip())}>Bỏ qua<kbd aria-hidden="true">Ctrl ]</kbd></button>
+        <button type="button" className="go" data-key="go" aria-disabled={busy} onClick={(e) => !busy && !tooSoon(e.detail) && void check()}><Label busy={busy}>Kiểm tra</Label></button>
       </>,
     );
   }
 
-  const goBtn = (l: string, f2: () => void, icon: IconName = 'next') => <button type="button" className="go" aria-describedby="verdict" onClick={(e) => !tooSoon(e.detail) && f2()}>{l}<Icon name={icon} /></button>;
-  const key = (l: string, f2: () => void, icon?: IconName) => <button type="button" className="key" onClick={(e) => !tooSoon(e.detail) && f2()}>{icon && <Icon name={icon} />}{l}</button>;
+  const goBtn = (l: string, f2: () => void, name: KeyName, icon: IconName = 'next') => <button type="button" className="go" data-key={`go ${name}`} aria-describedby="verdict" onClick={(e) => !tooSoon(e.detail) && f2()}>{l}<Icon name={icon} /></button>;
+  const key = (l: string, f2: () => void, name: KeyName, icon?: IconName) => <button type="button" className="key" data-key={name} onClick={(e) => !tooSoon(e.detail) && f2()}>{icon && <Icon name={icon} />}{l}<kbd aria-hidden="true">{SHOWN[name]}</kbd></button>;
+  const listen = (t: string) => key('Nghe', () => speak(t), 'listen', 'say');
+  // right the first times it is asked for again, then the way on
+  const redoOrNext = (entry?.misses ?? 0) > 1 ? <>{key('Dịch lại', tryAgain, 'again')}{goBtn(nextLabel, next, 'skip')}</> : <>{key(nextLabel, next, 'skip')}{goBtn('Dịch lại', tryAgain, 'again', 'again')}</>;
   const head = (t: string, sub = '', c: 'ok' | 'bad' | '' = '') => (
     <h2 className={`verdict ${c}`} id="verdict" tabIndex={-1}>{c && <i aria-hidden="true"><Icon name={c === 'ok' ? 'done' : 'fix'} size={22} /></i>}<span>{t}{sub && <small>{sub}</small>}</span></h2>
   );
@@ -231,7 +234,7 @@ function One({ s, f }: { s: Session; f: Found }) {
   let dock;
   if (step === 'skipped' || !grade) {
     mid = <>{head('Câu này bạn bỏ qua', 'Xem câu mẫu, lần ôn tới dịch lại.')}<Sample label="Câu mẫu" sentence={q.model} frame={f.frame} note /></>;
-    dock = <>{key('Nghe', () => speak(q.model), 'say')}{goBtn(nextLabel, next)}</>;
+    dock = <>{listen(q.model)}{goBtn(nextLabel, next, 'skip')}</>;
   } else if (grade.verdict === 'ok') {
     const same = sameWords(typed, q.model);
     mid = (
@@ -241,31 +244,25 @@ function One({ s, f }: { s: Session; f: Found }) {
         <Sample label="Cách nói khác" sentence={same ? undefined : q.model} frame={f.frame} />
       </>
     );
-    dock = <>{key('Nghe', () => speak(typed), 'say')}{goBtn(nextLabel, next)}</>;
+    dock = <>{listen(typed)}{goBtn(nextLabel, next, 'skip')}</>;
   } else if (notATry) {
     mid = <>{head(grade.head, grade.sub, 'bad')}<p className="fix" lang="en"><del>{typed}</del></p><Sample label="Câu mẫu" sentence={q.model} frame={f.frame} note /></>;
-    dock = <>{key('Nghe', () => speak(q.model), 'say')}{(entry?.misses ?? 0) > 1 ? <>{key('Dịch lại', tryAgain)}{goBtn(nextLabel, next)}</> : <>{key(nextLabel, next)}{goBtn('Dịch lại', tryAgain, 'again')}</>}</>;
+    dock = <>{listen(q.model)}{redoOrNext}</>;
   } else if (grade.verdict === 'bad') {
     const sub = grade.sub ?? (kept ? `${kept} trên ${count(typed)} từ của bạn dùng được.` : '');
     mid = (
       <>
-        {mine ? head('Tính là đúng theo ý bạn', again ? 'Lần đầu sai nên câu này vẫn quay lại ôn.' : 'Câu này quay lại đúng một lần nữa cho chắc.', 'ok') : head(headOf(grade), sub, 'bad')}
+        {head(headOf(grade), sub, 'bad')}
         <Marked segs={grade.segs} />
         <Points grade={grade} live={live} />
         {sample}
-        <div className="links"><button type="button" onClick={flip}>{mine ? 'Thôi, tính là sai' : 'Câu này đúng mà'}</button></div>
       </>
     );
-    dock = (
-      <>
-        {key('Nghe', () => speak(fixed), 'say')}
-        {mine ? goBtn(nextLabel, next) : (entry?.misses ?? 0) > 1 ? <>{key('Dịch lại', tryAgain)}{goBtn(nextLabel, next)}</> : <>{key(nextLabel, next)}{goBtn('Dịch lại', tryAgain, 'again')}</>}
-      </>
-    );
+    dock = <>{listen(fixed)}{redoOrNext}</>;
   } else {
     // nobody knows that it is wrong: another wording than the sample's is not struck out
-    mid = <>{head(grade.head, grade.sub)}{kept >= 0.7 * count(typed) ? <Marked segs={grade.segs} /> : <p className="fix" lang="en">{typed}</p>}<Sample label="Câu mẫu" sentence={q.model} frame={f.frame} note /></>;
-    dock = <>{key('Mình dịch đúng', () => judge(true))}{key('Mình dịch sai', () => judge(false))}</>;
+    mid = <>{head(grade.head, grade.sub)}{kept >= 0.7 * count(typed) ? <Marked segs={grade.segs} /> : <p className="fix" lang="en">{typed}</p>}<Sample label="Câu mẫu" sentence={q.model} frame={f.frame} note /><div className="links"><button type="button" data-key="listen" onClick={() => speak(q.model)}><Icon name="say" size={18} />Nghe câu mẫu<kbd aria-hidden="true">Ctrl Space</kbd></button></div></>;
+    dock = <>{key('Mình dịch đúng', () => judge(true), 'right')}{key('Mình dịch sai', () => judge(false), 'wrong')}</>;
   }
   return screen(<><h1 className="asked">{q.vi}</h1>{mid}</>, dock);
 }
