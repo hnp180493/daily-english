@@ -11,19 +11,19 @@ import { TOPICS, type Grade, type Passage } from '../core/types';
 import { Label, Marked, Points, Sample, Stars, Thinking } from '../ui/bits';
 import { Icon, type IconName } from '../ui/Icon';
 import { openLesson, passagesOf } from '../ui/lessonView';
-import { go } from '../ui/nav';
 import { PassageText } from '../ui/PassageText';
 import { moved, toast, tooSoon } from '../ui/press';
 
 export default function SessionPage() {
   const s = session.use();
   useEffect(() => {
-    if (!s) go('#/');
+    if (!s) window.location.replace('#/'); // no entry in the history: Back must not lead here again
   }, [s]);
   useEffect(() => hush, []);
   // came back to a sentence that was already graded: it is done
   const [graded] = useState(() => (s && s.i < s.items.length && s.log[s.i] ? s.i : -1));
-  const stale = !!s && s.i === graded;
+  const [came] = useState(() => s?.items.join());
+  const stale = !!s && s.i === graded && s.items.join() === came;
   useEffect(() => {
     const x = session.get();
     if (stale && x?.i === graded) leave(x);
@@ -46,7 +46,7 @@ function One({ s, f }: { s: Session; f: Found }) {
   const ai = useAiStatus().configured;
   const [step, setStep] = useState<Step>('ask');
   const [text, setText] = useState(s.text);
-  const [hints, setHints] = useState(0);
+  const [hints, setHints] = useState(s.hints ?? 0);
   const [all, setAll] = useState(false);
   const [note, setNote] = useState('');
   const [grade, setGrade] = useState<Grade | null>(null);
@@ -80,7 +80,7 @@ function One({ s, f }: { s: Session; f: Found }) {
       const a = box.current;
       a?.focus();
       a?.setSelectionRange(a.value.length, a.value.length);
-    } else if (step !== 'checking') (page.current?.querySelector<HTMLElement>('.dock .go') ?? page.current?.querySelector<HTMLElement>('.dock button'))?.focus({ preventScroll: true });
+    } else if (step !== 'checking') (page.current?.querySelector<HTMLElement>('.dock .go') ?? page.current?.querySelector<HTMLElement>('#verdict'))?.focus({ preventScroll: true });
   }, [step]);
   useEffect(() => () => asking.current?.abort(), []);
 
@@ -110,6 +110,9 @@ function One({ s, f }: { s: Session; f: Found }) {
           if (c.signal.aborted) return;
           setLive(true);
           show(part);
+          // kept as they come: the learner may go on before the last one
+          const e = session.get()?.log[s.i];
+          if (!again && e && !e.ok && part.mistakes.length > (e.topics?.length ?? 0)) put({ ...e, topics: part.mistakes.map((m) => m.topic) });
         });
       } catch (e) {
         if (c.signal.aborted) return;
@@ -122,7 +125,7 @@ function One({ s, f }: { s: Session; f: Found }) {
     setLive(false);
     // what kind of mistakes these were is only known at the end
     const now = session.get()?.log[s.i];
-    if (early && !again && now && !now.ok) put({ ...now, topics: g.mistakes.map((m) => m.topic) });
+    if (early && !again && now && !now.ok) put(g.verdict === 'ok' ? { ...now, ok: true, misses: 0, topics: undefined } : { ...now, topics: g.mistakes.map((m) => m.topic) });
   }
   /** The first grade is the one that counts; later tries only add misses. */
   function settle(ok: boolean, g?: Grade) {
@@ -199,7 +202,7 @@ function One({ s, f }: { s: Session; f: Found }) {
               }} />
             <p className="note" role="status">{busy ? <Thinking line="AI đang đọc câu của bạn" late="Lâu hơn thường lệ, bạn chờ chút nha" /> : note}</p>
             {!busy && <div className="links">
-              {hints < hintList.length && <button type="button" onClick={() => { setHints(hints + 1); setNote(''); }}><Icon name="hint" size={18} />{hints ? 'Gợi ý thêm' : 'Gợi ý'}</button>}
+              {hints < hintList.length && <button type="button" onClick={() => { session.set({ ...session.get()!, hints: hints + 1 }); setHints(hints + 1); setNote(''); }}><Icon name="hint" size={18} />{hints ? 'Gợi ý thêm' : 'Gợi ý'}</button>}
               {f.passage && <button type="button" className="narrow-only" onClick={() => setAll(!all)}>{all ? 'Thu gọn đoạn văn' : 'Xem cả đoạn'}</button>}
             </div>}
             {hints > 0 && <div className="hint">{hintList.slice(0, hints).map((h) => <p key={h}><Stars text={h} /></p>)}</div>}
@@ -214,7 +217,7 @@ function One({ s, f }: { s: Session; f: Found }) {
   const goBtn = (l: string, f2: () => void, icon: IconName = 'next') => <button type="button" className="go" aria-describedby="verdict" onClick={(e) => !tooSoon(e.detail) && f2()}>{l}<Icon name={icon} /></button>;
   const key = (l: string, f2: () => void, icon?: IconName) => <button type="button" className="key" onClick={(e) => !tooSoon(e.detail) && f2()}>{icon && <Icon name={icon} />}{l}</button>;
   const head = (t: string, sub = '', c: 'ok' | 'bad' | '' = '') => (
-    <h2 className={`verdict ${c}`} id="verdict">{c && <i aria-hidden="true"><Icon name={c === 'ok' ? 'done' : 'fix'} size={22} /></i>}<span>{t}{sub && <small>{sub}</small>}</span></h2>
+    <h2 className={`verdict ${c}`} id="verdict" tabIndex={-1}>{c && <i aria-hidden="true"><Icon name={c === 'ok' ? 'done' : 'fix'} size={22} /></i>}<span>{t}{sub && <small>{sub}</small>}</span></h2>
   );
   const typed = text.trim();
   const secs = entry?.think !== undefined && f.short && !again ? Math.max(1, Math.round(entry.think / 1000)) : 0;

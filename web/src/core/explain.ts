@@ -12,8 +12,9 @@ export interface Point {
   reasons: Mistake[];
 }
 /** The corrections in the order of the sentence, each with the reasons that speak about it, and the reasons about none of them. */
-export function points(g: Pick<Grade, 'segs' | 'mistakes'>): { points: Point[]; rest: Mistake[] } {
+export function points(g: Pick<Grade, 'segs' | 'mistakes' | 'paired'>): { points: Point[]; rest: Mistake[] } {
   const list = g.segs.filter((s): s is Extract<Seg, { wrong: string }> => 'wrong' in s).map((s): Point => ({ wrong: s.wrong.replace(/[.,!?]+$/, ''), right: s.right.replace(/[.,!?]+$/, ''), reasons: [] }));
+  if (g.paired && list.length === g.mistakes.length) return { points: list.map((p, i) => ({ ...p, reasons: [g.mistakes[i]] })), rest: [] };
   const left: Mistake[] = [];
   const near = (p: Point, said: string[]) => {
     const [w, r] = [new Set(words(p.wrong)), new Set(words(p.right))];
@@ -39,7 +40,7 @@ export function points(g: Pick<Grade, 'segs' | 'mistakes'>): { points: Point[]; 
 }
 
 /** "Đúng ý, sai 3 chỗ" with the number of places marked in the sentence, so what is said and what is seen agree. */
-export function headOf(g: Pick<Grade, 'head' | 'segs' | 'mistakes'>): string {
+export function headOf(g: Pick<Grade, 'head' | 'segs' | 'mistakes' | 'paired'>): string {
   const n = points(g).points.length;
   return n && /^(Đúng ý|Chưa đúng ý), sai \d+ chỗ$/.test(g.head) ? g.head.replace(/\d+/, String(n)) : g.head;
 }

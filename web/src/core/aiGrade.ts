@@ -2,7 +2,7 @@
 // It answers in small JSON objects with every part named, as in the old app, the sentence first, so the screen can show it while
 // the reasons are still being written. Nothing is believed blindly: what is no sentence of the learner's is not shown as one.
 import { aiStream } from './ai';
-import { answers, bare, countText, diffWords, gradeLocally, sameWords } from './grade';
+import { answers, bare, byRows, countText, diffWords, gradeLocally, sameWords } from './grade';
 import { splitWords } from './normalize';
 import type { Found } from './plan';
 import { isTopic, TOPIC_IDS, TOPICS, type Grade, type Mistake, type Sentence, type Topic } from './types';
@@ -19,7 +19,7 @@ Decide right or wrong:
 Answer with JSON objects only, one per line, nothing before, between or after them, no markdown.
 When right, one line:
 {"right": true}
-When wrong, first the whole sentence put right, then one line per changed place, in the order of the sentence, at most 4:
+When wrong, first the whole sentence put right, then one line per changed place, in the order of the sentence, at most 8:
 {"right": false, "sentence": "..."}
 {"type": "...", "wrong": "...", "correct": "...", "why": "..."}
 
@@ -67,16 +67,20 @@ const topicOf = (topic: string, right: string, why: string): Topic => {
   return topic === 'thieu-y' ? (SMALL[word] ?? topic) : topic;
 };
 
-export function fromAi(typed: string, a: Answer): Grade {
+export function fromAi(typed: string, a: Answer, live = false): Grade {
   const corrected = plain(a.corrected);
   if (a.right || sameWords(typed, corrected)) return { verdict: 'ok', head: 'Đúng', segs: [{ same: typed }], mistakes: [] };
-  const mistakes = a.mistakes.slice(0, 4).flatMap((m): Mistake[] => {
+  const mistakes = a.mistakes.slice(0, 8).flatMap((m): Mistake[] => {
     const why = starred(m.why);
     const [wrong, right] = [plain(m.wrong ?? ''), plain(m.right ?? '')];
     return why ? [{ topic: topicOf(m.topic, wrong ? '' : right, why), why, ...(wrong ? { wrong } : {}), ...(right ? { right } : {}) }] : [];
   });
+  // the reasons are still coming: whether the meaning is right, and in how many places, is not known yet
+  if (live) return { verdict: 'bad', head: 'Có chỗ cần sửa', segs: diffWords(typed, corrected), mistakes };
   const meaning = mistakes.some((m) => m.topic === 'sai-nghia' || m.topic === 'thieu-y');
-  return { verdict: 'bad', head: `${meaning ? 'Chưa đúng ý' : 'Đúng ý'}, ${countText(Math.max(1, mistakes.length)).toLowerCase()}`, segs: diffWords(typed, corrected), mistakes };
+  const rows = mistakes.length ? byRows(typed, corrected, mistakes.map((m) => ({ wrong: m.wrong ?? '', right: m.right ?? '' }))) : null;
+  const marks = rows ? { segs: rows.segs, mistakes: rows.order.map((k) => mistakes[k]), paired: true } : { segs: diffWords(typed, corrected), mistakes };
+  return { verdict: 'bad', head: `${meaning ? 'Chưa đúng ý' : 'Đúng ý'}, ${countText(Math.max(1, mistakes.length)).toLowerCase()}`, ...marks };
 }
 
 /** "Corrected:", "Line 1", "Câu sửa:" before the sentence, or alone on a line above it. */
@@ -183,7 +187,7 @@ export async function gradeWithAi(f: Found, text: string, signal?: AbortSignal, 
       (_, soFar) => {
         got = soFar;
         const a = readAnswer(soFar, false, typed, f.sentence);
-        if (a && changed(a)) onPart?.(fromAi(typed, a));
+        if (a && changed(a)) onPart?.(fromAi(typed, a, true));
       },
       { timeoutMs: 20_000 },
     );

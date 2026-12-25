@@ -97,4 +97,6 @@ export interface Grade {
   sub?: string;
   segs: Seg[];
   mistakes: Mistake[];
+  /** The mistakes stand in the order of the marked places, one for each. */
+  paired?: boolean;
 }

@@ -101,11 +101,12 @@ export function dayPlan(level: Level, perDay: number, p: Progress, day: Day = da
   // sentences met for the first time today
   const before = new Set(p.log.filter((t) => t.day < day).map((t) => t.id));
   const doneToday = new Set(p.log.filter((t) => t.day === day && t.id.startsWith('s:') && !before.has(t.id)).map((t) => t.id)).size;
+  const need = more ? most : most - doneToday;
   let fresh: string[] = [];
   if (passage && (more || doneToday < most)) {
     const left = sentenceIds(passage).filter((id) => !p.seen[id]);
     // one sentence alone at the end of a passage is taken along
-    fresh = left.length <= most + 1 ? left : left.slice(0, most);
+    fresh = left.length <= need + 1 ? left : left.slice(0, need);
   }
   const inReview = new Set(review.map((id) => find(id)?.frame?.id));
   const frames = [...new Set(fresh.flatMap((id) => find(id)?.frame ?? []))].filter((f) => !inReview.has(f.id)).slice(0, SHORT_MAX);
@@ -131,20 +132,22 @@ export interface Session {
   log: (Entry | null)[];
   /** What is typed so far. */
   text: string;
+  /** How many hints of the sentence on screen are open. */
+  hints?: number;
 }
 export const session = stored<Session | null>('session', (raw) => {
   if (!isObject(raw) || !Array.isArray(raw.items) || !Array.isArray(raw.log)) return null;
   const items = raw.items.filter((x): x is string => typeof x === 'string');
   const i = Number(raw.i);
   if (!items.length || items.length !== raw.items.length || !(i >= 0 && i <= items.length) || items.some((id) => !find(id))) return null;
-  return { title: String(raw.title ?? ''), back: String(raw.back ?? '#/'), items, i, log: items.map((_, k) => (isObject((raw.log as unknown[])[k]) ? ((raw.log as unknown[])[k] as Entry) : null)), text: typeof raw.text === 'string' ? raw.text : '' };
+  return { title: String(raw.title ?? ''), back: String(raw.back ?? '#/'), items, i, log: items.map((_, k) => (isObject((raw.log as unknown[])[k]) ? ((raw.log as unknown[])[k] as Entry) : null)), text: typeof raw.text === 'string' ? raw.text : '', hints: Number(raw.hints) || 0 };
 });
 /** Writes what the sentence on screen ended as and goes to the next one. */
 export function leave(s: Session): void {
   const e = s.log[s.i];
   const f = find(s.items[s.i]);
   if (e && f) progress.set(record(progress.get(), { id: f.id, ok: e.ok, hint: e.hint, mine: e.mine, think: e.think, topics: e.topics, frame: f.sentence.frame }, dayOf()));
-  session.set({ ...s, i: s.i + 1, text: '' });
+  session.set({ ...s, i: s.i + 1, text: '', hints: 0 });
 }
 /** A session left right after a sentence was graded: that grade counts, the learner saw the answer. */
 export function settleOpen(): void {
@@ -152,7 +155,7 @@ export function settleOpen(): void {
   if (open?.log[open.i]) leave(open);
 }
 /** A session somebody only looked into: nothing typed, nothing graded. */
-export const untouched = (s: Session): boolean => s.i === 0 && !s.log[0] && !s.text.trim();
+export const untouched = (s: Session): boolean => s.i === 0 && !s.log[0] && !s.hints && !s.text.trim();
 export function startSession(title: string, back: string, items: string[]): void {
   settleOpen();
   session.set({ title, back, items: [...new Set(items)], i: 0, log: items.map(() => null), text: '' });

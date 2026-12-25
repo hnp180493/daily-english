@@ -1,6 +1,6 @@
-import { currentPassage, dayPlan, find, lesson, session, startSession, type Found } from '../core/plan';
+import { currentPassage, dayPlan, find, lesson, session, startSession, untouched, type Found } from '../core/plan';
 import { addDays, dayOf, progress, type Progress } from '../core/progress';
-import { change, settings } from '../core/settings';
+import { settings } from '../core/settings';
 import { LEVELS, THEMES, type Passage } from '../core/types';
 import { Marked } from '../ui/bits';
 import { Icon } from '../ui/Icon';
@@ -45,7 +45,7 @@ function Day() {
   const day = dayOf();
   const plan = dayPlan(st.level, st.perDay, p, day);
   const items = [...plan.review, ...plan.fresh, ...plan.short];
-  const left = open ? open.items.slice(open.i) : [];
+  const left = open && !untouched(open) ? open.items.slice(open.i) : [];
   const start = (title: string, list: string[]) => {
     startSession(title, '#/', list);
     go('#/dich');
@@ -62,7 +62,7 @@ function Day() {
     job = <Job label={`Đang dịch dở, còn ${left.length} câu`} f={find(left[0])!} typed={open!.text} button="Dịch tiếp" note={open!.title} onGo={() => go('#/dich')} />;
   } else if (items.length) {
     const f = find(items[0])!;
-    job = <Job label={plan.review.length ? 'Câu ôn đầu tiên hôm nay' : 'Câu đầu tiên hôm nay'} f={f} button="Bắt đầu dịch" note={`${items.length} câu: ${parts}`} onGo={() => start('Buổi hôm nay', items)} />;
+    job = <Job label={today ? 'Câu tiếp theo' : plan.review.length ? 'Câu ôn đầu tiên hôm nay' : 'Câu đầu tiên hôm nay'} f={f} button="Bắt đầu dịch" note={`${items.length} câu: ${parts}`} onGo={() => start('Buổi hôm nay', items)} />;
   } else if (next.length) {
     list = next;
     job = (
@@ -127,7 +127,7 @@ function Today({ passage, p, list }: { passage: Passage; p: Progress; list: stri
 
 function First() {
   const start = () => {
-    change({ level: 1 });
+    settings.set({ ...settings.get(), level: 1 });
     const x = dayPlan(1, settings.get().perDay, progress.get());
     startSession('Buổi hôm nay', '#/', [...x.review, ...x.fresh, ...x.short]);
     go('#/dich');

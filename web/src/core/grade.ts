@@ -42,9 +42,11 @@ function join(raw: Seg[]): Seg[] {
 }
 
 /** What changed between the learner's sentence and a right one, word by word. */
+/** "tonight,I" and "yet ?" as anybody else would write them. */
+const tidy = (s: string): string => s.replace(/\s+([.,!?;:]+)(?=\s|$)/g, '$1').replace(/([a-z][,!?;])(?=[a-z])/gi, '$1 ');
 export function diffWords(typed: string, right: string): Seg[] {
-  const a = splitWords(typed);
-  const b = splitWords(right);
+  const a = splitWords(tidy(typed));
+  const b = splitWords(tidy(right));
   const L = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
   for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) L[i][j] = bare(a[i]) === bare(b[j]) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
   const out: Seg[] = [];
@@ -58,7 +60,68 @@ export function diffWords(typed: string, right: string): Seg[] {
     } else if (j >= b.length || (i < a.length && L[i + 1][j] >= L[i][j + 1])) out.push({ wrong: a[i++], right: '' });
     else out.push({ wrong: '', right: b[j++] });
   }
-  return join(out);
+  // "dont", "I am", "40": the same words, only written another way
+  return join(join(out).map((s): Seg => ('wrong' in s && s.wrong && s.right && sameWords(s.wrong, s.right) ? { same: s.right } : s)));
+}
+
+/**
+ * The marked sentence made of the given corrections and nothing else, each one place, in whatever order they came: `order` says
+ * which correction each place is. null when they do not lead from the one sentence to the other.
+ */
+export function byRows(typed: string, right: string, rows: readonly { wrong: string; right: string }[]): { segs: Seg[]; order: number[] } | null {
+  const a = splitWords(tidy(typed));
+  const b = splitWords(tidy(right));
+  const [ka, kb] = [a.map(bare), b.map(bare)];
+  const r = rows.map((x) => [splitWords(tidy(x.wrong)).map(bare).filter(Boolean), splitWords(tidy(x.right)).map(bare).filter(Boolean)] as const);
+  const dead = new Set<string>();
+  const at = (list: string[], from: number, part: readonly string[]) => part.every((w, k) => list[from + k] === w);
+  type Step = { same: string } | { row: number; i: number; j: number };
+  const walk = (i: number, j: number, used: number): Step[] | null => {
+    if (i === a.length && j === b.length) return used === (1 << r.length) - 1 ? [] : null;
+    const key = `${i},${j},${used}`;
+    if (dead.has(key)) return null;
+    for (let k = 0; k < r.length; k++) {
+      const [w, c] = r[k];
+      if (used & (1 << k) || (!w.length && !c.length) || !at(ka, i, w) || !at(kb, j, c)) continue;
+      const rest = walk(i + w.length, j + c.length, used | (1 << k));
+      if (rest) return [{ row: k, i, j }, ...rest];
+    }
+    for (const [n, m] of [[1, 1], [1, 2], [2, 1]]) {
+      if (i + n > a.length || j + m > b.length) continue;
+      if (n === m ? ka[i] !== kb[j] && !sameWords(a[i], b[j]) : !sameWords(a.slice(i, i + n).join(' '), b.slice(j, j + m).join(' '))) continue;
+      const rest = walk(i + n, j + m, used);
+      if (rest) return [{ same: b.slice(j, j + m).join(' ') }, ...rest];
+    }
+    dead.add(key);
+    return null;
+  };
+  const steps = walk(0, 0, 0);
+  if (!steps) return null;
+  const segs: Seg[] = [];
+  const order: number[] = [];
+  const same = (t: string) => {
+    const last = segs[segs.length - 1];
+    if (!t) return;
+    if (last && 'same' in last) last.same += ` ${t}`;
+    else segs.push({ same: t });
+  };
+  for (const s of steps) {
+    if ('same' in s) {
+      same(s.same);
+      continue;
+    }
+    const [w, c] = r[s.row];
+    // words a correction repeats at its ends ("wake up" → "woke up") are not struck out
+    let head = 0;
+    while (head < w.length && head < c.length && w[head] === c[head]) head++;
+    let end = 0;
+    while (end < Math.min(w.length, c.length) - head && w[w.length - 1 - end] === c[c.length - 1 - end]) end++;
+    same(b.slice(s.j, s.j + head).join(' '));
+    segs.push({ wrong: a.slice(s.i + head, s.i + w.length - end).join(' '), right: b.slice(s.j + head, s.j + c.length - end).join(' ') });
+    order.push(s.row);
+    same(b.slice(s.j + c.length - end, s.j + c.length).join(' '));
+  }
+  return { segs, order };
 }
 /** Words at either end of a correction that were right already are not struck out: "If we borrowed" only lacks "had". */
 function trimmed(segs: Seg[]): Seg[] {
@@ -109,12 +172,15 @@ interface Hit {
   to: number;
   slip: Slip;
 }
-function find(words: readonly Word[], slip: Slip): Hit | null {
+function find(words: readonly Word[], slip: Slip, tokens: readonly string[]): Hit | null {
+  // the order of a question is wrong only where a question starts: "I asked what it was" is right
+  const opens = (i: number) => i === 0 || (words[i].at !== words[i - 1].at && (/[.?!,:;"”]$/.test(tokens[words[i].at - 1]) || /^["“']/.test(tokens[words[i].at]) || /^(and|but|so|or|then)$/.test(words[i - 1].w)));
   let best: Hit | null = null;
   for (const p of expand(slip.wrong)) {
     const w = readings(p, true)[0].map((x) => x.w);
     if (!w.length) continue;
     for (let i = 0; i + w.length <= words.length; i++) {
+      if (slip.topic === 'cau-hoi' && !opens(i)) continue;
       if (w.every((x, k) => words[i + k].w === x) && (!best || w.length > best.to - best.from)) best = { from: i, to: i + w.length, slip };
     }
   }
@@ -139,10 +205,11 @@ export const countText = (n: number): string => (n === 1 ? 'Sai 1 chỗ' : `Sai 
 function slipsIn(s: Gradable, text: string): { segs: Seg[]; mistakes: Mistake[]; whole: boolean } | null {
   const tokens = splitWords(text);
   let best: { segs: Seg[]; mistakes: Mistake[]; whole: boolean } | null = null;
-  for (const words of readings(text)) {
+  // "there's" is "there is" here: a mistake is never found in a way of reading the learner did not mean
+  for (const words of readings(text, true)) {
     const hits: Hit[] = [];
     for (const slip of s.slips ?? []) {
-      const h = find(words, slip);
+      const h = find(words, slip, tokens);
       if (h && !hits.some((o) => h.from < o.to && o.from < h.to)) hits.push(h);
     }
     if (!hits.length) continue;
@@ -159,7 +226,10 @@ function slipsIn(s: Gradable, text: string): { segs: Seg[]; mistakes: Mistake[];
       const typed = tokens.slice(a, b + 1).join(' ');
       const end = tail(typed);
       const cap = /^[A-Z]/.test(typed) && a === 0;
-      const right = cap ? h.slip.right.charAt(0).toUpperCase() + h.slip.right.slice(1) : h.slip.right;
+      // "I'm" is one token of two words: the one that is right stays
+      const rest = (from: number, to: number) => words.slice(from, to).filter((x) => x.at === a || x.at === b).map((x) => (x.w === 'i' ? 'I' : x.w));
+      const put = [...rest(w, h.from), h.slip.right, ...rest(h.to, words.length)].join(' ');
+      const right = cap ? put.charAt(0).toUpperCase() + put.slice(1) : put;
       segs.push({ wrong: end ? typed.slice(0, -end.length) : typed, right: right + end });
       t = b + 1;
       fixed.push(...words.slice(w, h.from).map((x) => x.w), ...readings(h.slip.right, true)[0].map((x) => x.w));

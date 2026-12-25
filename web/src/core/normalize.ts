@@ -50,7 +50,7 @@ function readToken(raw: string, next: string, own: boolean): string[][][] {
     } else if (/'s$/.test(t)) {
       const who = t.slice(0, -2);
       const subject = SUBJECTS.has(who);
-      out.push(own ? [subject ? [who, /^(been|got|had)$/.test(next) ? 'has' : 'is'] : [t]] : [[who, 'is'], [who, 'has'], ...(subject ? [] : [[t]])]);
+      out.push(own ? [subject ? [who, /^(been|got|had)$/.test(next) ? 'has' : 'is'] : [t]] : [[who, 'is'], ...(/^(a|an|the|no|to|\d.*|)$/.test(next) ? [] : [[who, 'has']]), ...(subject ? [] : [[t]])]);
     } else out.push([[t]]);
   }
   return out;

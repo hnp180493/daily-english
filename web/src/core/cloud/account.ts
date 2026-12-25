@@ -47,6 +47,8 @@ function show(x: Partial<Account>): void {
   shown = { ...shown, ...x };
   watchers.forEach((f) => f());
 }
+// Back from Google's page without signing in: the browser shows this page as it was left
+globalThis.window?.addEventListener?.('pageshow', (e) => e.persisted && shown.state === 'entering' && show({ ...start }));
 const watch = (f: () => void) => {
   watchers.add(f);
   return () => void watchers.delete(f);

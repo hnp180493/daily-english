@@ -10,7 +10,7 @@ export function cutSentences(text: string): string[] {
   return text
     .replace(/\s*\n+\s*/g, '\n')
     .split('\n')
-    .flatMap((line) => line.match(/[^.!?…]+(?:[.!?…]+["”’)]*|$)/g) ?? [])
+    .flatMap((line) => line.split(/(?<=[.!?…]["”’)]*)(?<!\b(?:v\.v|TP|Tp|tp|Mr|Mrs|Ms|Dr)\.)\s+/u))
     .map((s) => s.trim())
     .filter((s) => /\p{L}/u.test(s));
 }
