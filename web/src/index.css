@@ -187,7 +187,11 @@ a.who{display:grid;place-items:center;min-height:34px;width:34px;height:34px;pad
 .rows a:hover b{text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:4px}
 .rows small{display:block;margin-top:1px;font-size:15px;color:var(--text-muted)}
 .rows .split{display:flex;justify-content:space-between;gap:20px}.split>span:last-child{color:var(--text-muted);white-space:nowrap}
-.pair span{display:block}
+.pair>span{display:block}
+.pair dl{display:grid;grid-template-columns:auto 1fr;gap:3px 16px;margin:5px 0 0}
+.pair dt{font-size:15px;line-height:1.65;color:var(--text-muted);white-space:nowrap}.pair dd{margin:0}
+.said{margin:0}
+.said del{color:var(--bad);text-decoration-thickness:2px}.said ins{color:var(--ok);font-weight:600;text-decoration:none}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;margin-top:24px}
 h2+.cards{margin-top:16px}
 /* no hole at the end of the last row: its cards share the width */

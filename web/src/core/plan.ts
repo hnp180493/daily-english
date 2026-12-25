@@ -1,7 +1,7 @@
 // Which sentences a session has, and in what order.
 import { FRAME_BY_ID, PASSAGES } from '../content';
 import { ownTexts } from './ownText';
-import { dayOf, dueIds, progress, record, type Day, type Progress } from './progress';
+import { dayOf, dueIds, progress, record, type Day, type Progress, type Said } from './progress';
 import { isObject, stored } from './store';
 import type { Frame, Level, Passage, Sentence, Topic } from './types';
 
@@ -122,7 +122,7 @@ export function dayPlan(level: Level, perDay: number, p: Progress, day: Day = da
 }
 
 /** What happened to a sentence in the session: its FIRST grade counts. */
-export interface Entry {
+export interface Entry extends Said {
   ok: boolean;
   hint: boolean;
   misses: number;
@@ -159,7 +159,7 @@ export function leave(s: Session): void {
   const e = s.log[s.i];
   const f = find(s.items[s.i]);
   const at = e?.at ?? Date.now();
-  if (e && f) progress.set(record(progress.get(), { id: f.id, ok: e.ok, hint: e.hint, mine: e.mine, think: e.think, topics: e.topics, frame: f.sentence.frame }, dayOf(at), at));
+  if (e && f) progress.set(record(progress.get(), { id: f.id, ok: e.ok, hint: e.hint, mine: e.mine, think: e.think, topics: e.topics, said: e.said, fixed: e.fixed, frame: f.sentence.frame }, dayOf(at), at));
   session.set({ ...s, i: s.i + 1, text: '', hints: 0 });
 }
 /** A session left right after a sentence was graded: that grade counts, the learner saw the answer. */

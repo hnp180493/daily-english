@@ -34,7 +34,7 @@ const text = (a: unknown, b: unknown): number => {
 };
 const union = (a: object, b: object): string[] => [...new Set([...Object.keys(a), ...Object.keys(b)])].sort();
 
-const bySeen: Order<Seen> = (a, b) => a.at - b.at || Number(b.ok) - Number(a.ok) || text(a.day, b.day);
+const bySeen: Order<Seen> = (a, b) => a.at - b.at || Number(b.ok) - Number(a.ok) || text(a.day, b.day) || text(a.said ?? '', b.said ?? '') || text(a.fixed ?? '', b.fixed ?? '') || Number('said' in a) - Number('said' in b);
 /** When a card last moved: the last time its sentence, or one of its structure's short sentences, was graded. */
 function moves(p: Progress): Map<string, number> {
   const at = new Map<string, number>();

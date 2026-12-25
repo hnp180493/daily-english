@@ -36,11 +36,24 @@ export interface Try {
   think?: number;
   topics?: Topic[];
 }
-export interface Seen {
+/** What the learner wrote, to read again later. */
+export interface Said {
+  /** Their sentence as typed; empty = skipped. Not there on what was graded before 2026-12-25. */
+  said?: string;
+  /** The same sentence put right, when it was wrong and somebody could tell how. */
+  fixed?: string;
+}
+export interface Seen extends Said {
   day: Day;
   at: number;
   ok: boolean;
 }
+/** As long as the answer box takes. */
+const SAID_MAX = 400;
+const said = (v: Record<string, unknown> | Said): Said => ({
+  ...(typeof v.said === 'string' ? { said: v.said.slice(0, SAID_MAX) } : {}),
+  ...(typeof v.fixed === 'string' && v.fixed ? { fixed: v.fixed.slice(0, 2 * SAID_MAX) } : {}),
+});
 export interface Progress {
   cards: Record<string, Card>;
   /** Last day each sentence was graded, and whether it was right then. */
@@ -66,7 +79,7 @@ export function cleanProgress(raw: unknown): Progress {
       if (/^[sf]:/.test(id) && isObject(c) && isDay(c.due)) out.cards[id] = { due: c.due, step: Math.max(0, Number(c.step) || 0), miss: Math.max(0, Number(c.miss) || 0) };
     }
   }
-  if (isObject(raw.seen)) for (const [id, s] of Object.entries(raw.seen)) if (isObject(s) && isDay(s.day)) out.seen[id] = { day: s.day, at: time(s.at, s.day), ok: s.ok === true };
+  if (isObject(raw.seen)) for (const [id, s] of Object.entries(raw.seen)) if (isObject(s) && isDay(s.day)) out.seen[id] = { day: s.day, at: time(s.at, s.day), ok: s.ok === true, ...said(s) };
   if (Array.isArray(raw.log)) {
     out.log = raw.log.flatMap((t, i): Try[] =>
       isObject(t) && isDay(t.day) && typeof t.id === 'string'
@@ -81,7 +94,7 @@ export const progress = stored('progress', cleanProgress);
 export const frameOf = (id: string): string | null => /^f:([^:]+)/.exec(id)?.[1] ?? null;
 
 /** What a sentence ended as. `mine`: the learner said it was right after all. */
-export interface Outcome {
+export interface Outcome extends Said {
   id: string;
   ok: boolean;
   hint?: boolean;
@@ -124,7 +137,7 @@ export function record(p: Progress, o: Outcome, day: Day, at = Date.now()): Prog
     if (o.frame && !cards[`f:${o.frame}`]) cards[`f:${o.frame}`] = { due: addDays(day, o.ok ? WAITS[0] : 1), step: 0, miss: 0 };
   }
   const entry: Try = { day, at, id: o.id, ok: o.ok, ...(o.hint ? { hint: true as const } : {}), ...(o.think !== undefined ? { think: o.think } : {}), ...(o.topics?.length && !o.mine ? { topics: o.topics } : {}) };
-  return { cards, seen: { ...p.seen, [o.id]: { day, at, ok: o.ok } }, log: [...p.log, entry].slice(-LOG_MAX) };
+  return { cards, seen: { ...p.seen, [o.id]: { day, at, ok: o.ok, ...said(o) } }, log: [...p.log, entry].slice(-LOG_MAX) };
 }
 
 export const dueIds = (p: Progress, day: Day): string[] =>

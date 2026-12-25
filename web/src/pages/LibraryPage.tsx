@@ -4,8 +4,8 @@ import { dropOwn, ownTexts } from '../core/ownText';
 import { find, lesson, passageById, sentenceIds, session, startLesson, startSession } from '../core/plan';
 import { progress, USABLE_STEP } from '../core/progress';
 import { hush, say } from '../core/say';
-import { LEVEL_IDS, LEVELS, THEMES, type Level, type Passage, type Sentence, type Theme } from '../core/types';
-import { Choice, Stars } from '../ui/bits';
+import { LEVEL_IDS, LEVELS, THEMES, type Level, type Passage, type Theme } from '../core/types';
+import { Choice, Said, Stars } from '../ui/bits';
 import { Icon } from '../ui/Icon';
 import { LessonCards, LevelNote, Levels, OwnCard, Stand, Themes } from '../ui/Lessons';
 import { FILTERS, lessonLevels, openLesson, passagesOf, useFilter, useLevel, useTheme, type Filter } from '../ui/lessonView';
@@ -100,7 +100,7 @@ export function PassagePage({ id }: { id: string }) {
               {l.state === 'half' && <button type="button" onClick={() => again()}>Dịch lại từ đầu</button>}
             </div>
           </div>
-          {l.state === 'done' && <details><summary>Xem câu mẫu</summary><Pairs list={x.sentences} wrong={(i) => wrong.includes(`s:${x.id}:${i}`)} /></details>}
+          {l.state === 'done' && <details><summary>{sentenceIds(x).some((s) => p.seen[s]?.said) ? 'Xem lại bạn đã dịch gì' : 'Xem câu mẫu'}</summary><Pairs ids={sentenceIds(x)} last /></details>}
           {x.own && <div className="links"><button type="button" onClick={drop}>Xóa đoạn này</button></div>}
         </section>
         {frames.length > 0 && <section className="panel"><h2>Mẫu câu trong bài</h2><ul className="rows">{frames.map((f) => <li key={f.id}><a href={`#/mau/${f.id}`}><b lang="en">{f.en}</b><small>{f.vi}</small></a></li>)}</ul></section>}
@@ -114,7 +114,7 @@ export function FramePage({ id }: { id: string }) {
   const f = FRAME_BY_ID.get(id);
   if (!f) return <Missing />;
   const drills = f.drills.map((_, i) => `f:${f.id}:${i}`);
-  const met = [...PASSAGES.flatMap((x) => sentenceIds(x).filter((s) => find(s)?.frame?.id === f.id)), ...drills].filter((s) => p.seen[s]).map((s) => find(s)!.sentence);
+  const met = [...PASSAGES.flatMap((x) => sentenceIds(x).filter((s) => find(s)?.frame?.id === f.id)), ...drills].filter((s) => p.seen[s]);
   const start = () => {
     startSession(f.en, `#/mau/${f.id}`, drills);
     go('#/dich');
@@ -129,14 +129,35 @@ export function FramePage({ id }: { id: string }) {
           <p className="lead"><Stars text={f.note} /></p>
           <div className="job-go"><button type="button" className="go" onClick={start}>Tập {drills.length} câu ngắn<Icon name="next" /></button></div>
         </section>
-        {met.length > 0 && <section className="panel"><h2>Câu bạn đã gặp</h2><Pairs list={met} /></section>}
+        {met.length > 0 && <section className="panel"><h2>Câu bạn đã gặp</h2><Pairs ids={met} /></section>}
       </div>
     </main>
   );
 }
 
-function Pairs({ list, wrong }: { list: readonly Sentence[]; wrong?: (i: number) => boolean }) {
-  return <ul className="rows">{list.map((s, i) => <li key={i} className="pair"><span>{s.vi}</span><span className="en" lang="en">{s.model}</span>{wrong?.(i) && <small className="bad">Lần gần nhất bạn dịch sai</small>}</li>)}</ul>;
+/** Sentences with their samples; `last`: and what the learner wrote for each the last time. */
+function Pairs({ ids, last }: { ids: readonly string[]; last?: boolean }) {
+  const { seen } = progress.use();
+  return (
+    <ul className="rows">
+      {ids.map((id) => {
+        const { vi, model } = find(id)!.sentence;
+        const s = last ? seen[id] : undefined;
+        return (
+          <li key={id} className="pair">
+            <span>{vi}</span>
+            {s?.said ? (
+              <dl>
+                <dt>Bạn dịch</dt><dd><Said of={s} /></dd>
+                <dt>Câu mẫu</dt><dd className="en" lang="en">{model}</dd>
+              </dl>
+            ) : <span className="en" lang="en">{model}</span>}
+            {s && !s.ok && !s.fixed && <small className="bad">{s.said === '' ? 'Lần gần nhất bạn bỏ qua' : 'Lần gần nhất bạn dịch sai'}</small>}
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 function Missing() {

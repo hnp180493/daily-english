@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { mark, points } from '../core/explain';
+import { diffWords } from '../core/grade';
+import type { Said as SaidOf } from '../core/progress';
 import { TOPICS, type Frame, type Grade, type Seg } from '../core/types';
 import { Icon } from './Icon';
 import { onToast } from './press';
@@ -10,9 +12,9 @@ export function Stars({ text }: { text: string }) {
 }
 
 /** The learner's sentence with what is wrong struck out and what belongs there beside it. */
-export function Marked({ segs }: { segs: readonly Seg[] }) {
+export function Marked({ segs, small }: { segs: readonly Seg[]; small?: boolean }) {
   return (
-    <p className="fix" lang="en">
+    <p className={small ? 'said' : 'fix'} lang="en">
       {segs.map((s, i) =>
         'same' in s ? <span key={i}>{s.same} </span> : (
           <span key={i}>{s.wrong && <><del>{s.wrong}</del>{' '}</>}{s.right && <><ins>{s.right}</ins>{' '}</>}</span>
@@ -20,6 +22,9 @@ export function Marked({ segs }: { segs: readonly Seg[] }) {
     </p>
   );
 }
+
+/** What the learner wrote the last time, with what was wrong in it marked. */
+export const Said = ({ of }: { of: SaidOf }) => <Marked small segs={of.fixed ? diffWords(of.said ?? '', of.fixed) : [{ same: of.said ?? '' }]} />;
 
 /** Every correction by itself: what was written, what belongs there, and why. While the AI is writing, the next reason has a place already. */
 export function Points({ grade, live }: { grade: Grade; live?: boolean }) {

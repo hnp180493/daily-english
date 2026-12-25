@@ -20,7 +20,7 @@ function learner(seed: number, from: Progress = emptyProgress(), n = 40): Progre
   for (let i = 0; i < n; i++) {
     const id = next(2) ? `s:di-tre:${next(6)}` : `f:${['forget-to', 'end-up'][next(2)]}:${next(4)}`;
     const day = addDays(D, i >> 2);
-    p = record(p, { id, ok: next(3) > 0, ...(next(4) ? {} : { hint: true }), frame: id.startsWith('s:') ? 'forget-to' : undefined }, day, T + i * 21_600_000 + next(1000));
+    p = record(p, { id, ok: next(3) > 0, ...(next(4) ? {} : { hint: true }), frame: id.startsWith('s:') ? 'forget-to' : undefined, ...(next(3) ? { said: `i sleep ${next(9)}`, ...(next(2) ? { fixed: 'I overslept' } : {}) } : {}) }, day, T + i * 21_600_000 + next(1000));
   }
   return p;
 }
@@ -56,6 +56,14 @@ describe('merging two copies', () => {
     expect(m.log).toHaveLength(2);
     const other = record(p, { id: F, ok: true }, '2026-12-25', T + 1e8);
     expect(mergeDocs(doc({ progress: right }), doc({ progress: other })).progress.log).toHaveLength(3);
+  });
+  it('what was written comes with the grade it belongs to, also past a machine that does not know of it', () => {
+    const p = record(emptyProgress(), { id: S, ok: false, said: 'i sleep late', fixed: 'I overslept' }, D, T);
+    const bare = record(emptyProgress(), { id: S, ok: false }, D, T);
+    const [a, b] = [doc({ progress: p }), doc({ progress: bare })];
+    for (const m of [mergeDocs(a, b), mergeDocs(b, a)]) expect(m.progress.seen[S]).toMatchObject({ said: 'i sleep late', fixed: 'I overslept' });
+    const later = record(p, { id: S, ok: false, said: '' }, '2026-12-26', T + 2e8);
+    expect(mergeDocs(a, doc({ progress: later })).progress.seen[S]).toEqual({ day: '2026-12-26', at: T + 2e8, ok: false, said: '' });
   });
   it('a sentence learned on one machine does not come back from the other', () => {
     const p = record(emptyProgress(), { id: S, ok: true, hint: true }, D, T);
