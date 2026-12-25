@@ -2,7 +2,10 @@
 import { expect, test } from 'vitest';
 import { points } from './explain';
 import { byRows, diffWords, gradeLocally, rightText } from './grade';
+import { applyDoc, emptyDoc, mergeDocs } from './merge';
 import { cutSentences } from './ownText';
+import { dayPlan, find, session, startSession } from './plan';
+import { addDays, emptyProgress, record } from './progress';
 
 const row = (wrong: string, right: string) => ({ wrong, right });
 test('each correction of the AI is one place, with its own reason', () => {
@@ -20,7 +23,7 @@ test('rows that do not lead to the corrected sentence are not used', () => {
   expect(byRows('I wake up', 'I woke up', [row('wake up', 'woke up')])!.segs).toEqual([{ same: 'I' }, { wrong: 'wake', right: 'woke' }, { same: 'up' }]);
 });
 test('another spelling or a space before a stop is no mistake', () => {
-  for (const [a, b] of [['I dont know', "I don't know"], ['Are you out yet ?', 'Are you out yet?'], ['If it rains,I stay', 'If it rains, I stay']]) expect(diffWords(a, b).every((s) => 'same' in s), a).toBe(true);
+  for (const [a, b] of [['I dont know', "I don't know"], ['Are you out yet ?', 'Are you out yet?'], ['It is eight o clock', "It is eight o'clock"], ['If it rains,I stay', 'If it rains, I stay']]) expect(diffWords(a, b).every((s) => 'same' in s), a).toBe(true);
 });
 test('amounts and short forms stay whole in the learner\'s own text', () => {
   expect(cutSentences('Tiền nhà tháng này 3.500.000 đồng. Mình ở TP.HCM từ năm 2010. Mua rau, thịt, v.v. rồi về!')).toEqual(['Tiền nhà tháng này 3.500.000 đồng.', 'Mình ở TP.HCM từ năm 2010.', 'Mua rau, thịt, v.v. rồi về!']);
@@ -30,4 +33,64 @@ test('good English with a question inside, or "there\'s", is not struck out', ()
   for (const t of ['I asked him what time it is now', "There's nobody here today"]) expect(gradeLocally(s, t).verdict, t).toBe('unsure');
   expect(gradeLocally(s, 'What time it is?').verdict).toBe('bad');
   expect(rightText(gradeLocally(s, "This time I'm wake up now").segs)).toBe("This time I'm woke up now");
+});
+
+const say = (id: string, t: string) => gradeLocally(find(`s:${id}`)!.sentence, t);
+test('good English that is not in the list is never called wrong', () => {
+  for (const [id, t] of [
+    ['hoi-duong:6', 'Do you know where I can get one around here?'], ['quan-quen:0', "There's a really tasty bun rieu stall at the entrance to my alley."],
+    ['hoc-lai-xe:1', "I've practiced a lot, but I'm still scared of backing up."], ['nuoi-ca:6', 'My brother told me it was because they kept opening their mouths.'],
+    ['tap-dan:1', 'I practice for a half hour every night after work.'], ['chay-tron-mua:6', 'I stood there for almost one hour and still came home soaking wet.'],
+    ['cho-muon-tien:1', "He said he'd give me the money back at the end of the month, but it's already August."], ['cho-muon-tien:3', 'The other day I even saw him upload photos from Da Lat.'],
+    ['khong-ngu-duoc:4', 'I might as well get up and wash dishes.'], ['ket-thang-may:6', "From then on, I've always taken the stairs."],
+    ['goi-pho:1', 'A bowl of pho with rare beef for me, please. No green onions.'], ['cat-toc:5', 'I asked, "Why is it so short?" and she said it made me look younger.'],
+    ['ba-gia:1', "We asked, and he said he just ate something bad and it'd go away after a few days."], ['tap-the-duc:0', 'My doctor said I should exercise much more.'],
+  ]) expect(say(id, t).verdict, t).not.toBe('bad');
+});
+test('the usual slips are still found, and the correction keeps the words beside them', () => {
+  for (const [id, t, has] of [
+    ['coi-phim-gi:0', 'What we should watch tonight?', 'What should we'], ['quan-quen:1', "I'm used to eat there two or three times a week.", 'I used to eat there'],
+    ['ai-do-rac:1', 'Not yet. I do it later.', "Not yet. I'll do it later."], ['di-ung:5', 'It took half hour for the itching to calm down.', 'took half an hour'],
+    ['cat-toc:5', 'I asked why is it so short, and she said it made me look younger.', 'why it was so short'],
+  ]) {
+    const g = say(id, t);
+    expect(g.verdict, t).toBe('bad');
+    expect(rightText(g.segs), t).toContain(has);
+  }
+  expect(say('xin-ve-som:2', "Three thirty. My son's teacher called and said he's a fever.").verdict).not.toBe('ok');
+});
+test('one session is the day: the number asked for, and no second one after it', () => {
+  for (const per of [4, 6, 8]) {
+    let p = emptyProgress();
+    let day = '2026-12-01';
+    for (let d = 0; d < 40; d++, day = addDays(day, 1)) {
+      const { fresh } = dayPlan(1, per, p, day);
+      expect(fresh.length, `${per} a day, day ${d}`).toBeLessThanOrEqual(per + 1);
+      expect(fresh.length * 2, `${per} a day, day ${d}`).toBeGreaterThanOrEqual(per);
+      fresh.forEach((id, i) => (p = record(p, { id, ok: true }, day, d * 1000 + i + 1)));
+      expect(dayPlan(1, per, p, day).fresh, `${per} a day, day ${d}, after the session`).toEqual([]);
+    }
+  }
+});
+test('a hint does not make a card disappear sooner', () => {
+  const start = { ...emptyProgress(), cards: { 's:di-tre:0': { due: '2026-12-03', step: 0, miss: 2 } } };
+  expect(record(start, { id: 's:di-tre:0', ok: true, hint: true }, '2026-12-03').cards['s:di-tre:0']).toEqual({ due: '2026-12-05', step: 0, miss: 2 });
+});
+test('a machine where no level was chosen never overwrites one where it was', () => {
+  const doc = (level: 0 | 3, perDay: 4 | 8, at: number) => ({ ...emptyDoc(), settings: { level, perDay, at } });
+  expect(mergeDocs(doc(0, 4, 99), doc(3, 8, 1)).settings).toEqual({ level: 3, perDay: 8, at: 1 });
+});
+test('what was done on the phone is not asked again on the PC', () => {
+  const ids = [0, 1, 2].map((i) => `s:di-tre:${i}`);
+  const done = (list: string[]) => ({ ...emptyDoc(), progress: { ...emptyProgress(), seen: Object.fromEntries(list.map((id) => [id, { day: '2030-01-01', at: Date.now() + 60_000, ok: true }])) } });
+  startSession('Buổi hôm nay', '#/', ids);
+  applyDoc(done([ids[0], ids[2]]));
+  expect(session.get()!.items).toEqual([ids[1]]);
+  // being typed: it stays
+  session.set({ ...session.get()!, text: 'It was' });
+  applyDoc(done(ids));
+  expect(session.get()!.items).toEqual([ids[1]]);
+  session.set({ ...session.get()!, text: '' });
+  applyDoc(done(ids));
+  expect(session.get()).toBeNull();
 });

@@ -44,16 +44,19 @@ function join(raw: Seg[]): Seg[] {
 /** What changed between the learner's sentence and a right one, word by word. */
 /** "tonight,I" and "yet ?" as anybody else would write them. */
 const tidy = (s: string): string => s.replace(/\s+([.,!?;:]+)(?=\s|$)/g, '$1').replace(/([a-z][,!?;])(?=[a-z])/gi, '$1 ');
+/** "o clock", "part time": only the space is different. */
+const oneWord = (a: string, b: string): boolean => /\s/.test(a) !== /\s/.test(b) && a.toLowerCase().replace(/[^a-z0-9]/g, '') === b.toLowerCase().replace(/[^a-z0-9]/g, '');
 export function diffWords(typed: string, right: string): Seg[] {
   const a = splitWords(tidy(typed));
   const b = splitWords(tidy(right));
+  const eq = a.map((x) => b.map((y) => bare(x) === bare(y) || sameWords(x, y)));
   const L = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
-  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) L[i][j] = bare(a[i]) === bare(b[j]) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) L[i][j] = eq[i][j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
   const out: Seg[] = [];
   let i = 0;
   let j = 0;
   while (i < a.length || j < b.length) {
-    if (i < a.length && j < b.length && bare(a[i]) === bare(b[j])) {
+    if (i < a.length && j < b.length && eq[i][j]) {
       out.push({ same: b[j] });
       i++;
       j++;
@@ -61,7 +64,7 @@ export function diffWords(typed: string, right: string): Seg[] {
     else out.push({ wrong: '', right: b[j++] });
   }
   // "dont", "I am", "40": the same words, only written another way
-  return join(join(out).map((s): Seg => ('wrong' in s && s.wrong && s.right && sameWords(s.wrong, s.right) ? { same: s.right } : s)));
+  return join(join(out).map((s): Seg => ('wrong' in s && s.wrong && s.right && (sameWords(s.wrong, s.right) || oneWord(s.wrong, s.right)) ? { same: s.right } : s)));
 }
 
 /**
@@ -172,15 +175,21 @@ interface Hit {
   to: number;
   slip: Slip;
 }
+const INSIDE = new Set('know think idea wonder wondering sure remember tell ask asked asking show see guess'.split(' '));
 function find(words: readonly Word[], slip: Slip, tokens: readonly string[]): Hit | null {
-  // the order of a question is wrong only where a question starts: "I asked what it was" is right
-  const opens = (i: number) => i === 0 || (words[i].at !== words[i - 1].at && (/[.?!,:;"”]$/.test(tokens[words[i].at - 1]) || /^["“']/.test(tokens[words[i].at]) || /^(and|but|so|or|then)$/.test(words[i - 1].w)));
+  // "Do you know what time it is?" is right: a question inside a sentence keeps the plain order
+  const inside = (i: number) => {
+    for (let k = i - 1; k >= 0 && !(words[k].at < words[i].at && /[.?!]["”’)]*$/.test(tokens[words[k].at])); k--) if (INSIDE.has(words[k].w)) return true;
+    return false;
+  };
+  // and a question that is quoted keeps its own: I asked, "Why is it so short?"
+  const quoted = (i: number) => /^(why|where|what|how|when|who)\b/.test(slip.right) && /^["“]/.test(tokens[words[i].at]);
   let best: Hit | null = null;
   for (const p of expand(slip.wrong)) {
     const w = readings(p, true)[0].map((x) => x.w);
     if (!w.length) continue;
     for (let i = 0; i + w.length <= words.length; i++) {
-      if (slip.topic === 'cau-hoi' && !opens(i)) continue;
+      if ((slip.topic === 'cau-hoi' && inside(i)) || (slip.topic === 'trat-tu' && quoted(i))) continue;
       if (w.every((x, k) => words[i + k].w === x) && (!best || w.length > best.to - best.from)) best = { from: i, to: i + w.length, slip };
     }
   }
@@ -210,7 +219,10 @@ function slipsIn(s: Gradable, text: string): { segs: Seg[]; mistakes: Mistake[];
     const hits: Hit[] = [];
     for (const slip of s.slips ?? []) {
       const h = find(words, slip, tokens);
-      if (h && !hits.some((o) => h.from < o.to && o.from < h.to)) hits.push(h);
+      if (!h) continue;
+      const [a, b] = [words[h.from].at, words[h.to - 1].at];
+      if (hits.some((o) => a <= words[o.to - 1].at && words[o.from].at <= b)) continue;
+      if (!sameWords(tokens.slice(a, b + 1).join(' '), slip.right)) hits.push(h);
     }
     if (!hits.length) continue;
     hits.sort((a, b) => a.from - b.from);
@@ -225,12 +237,13 @@ function slipsIn(s: Gradable, text: string): { segs: Seg[]; mistakes: Mistake[];
       if (a > t) segs.push({ same: tokens.slice(t, a).join(' ') });
       const typed = tokens.slice(a, b + 1).join(' ');
       const end = tail(typed);
-      const cap = /^[A-Z]/.test(typed) && a === 0;
+      const lead = /^["“(]+/.exec(typed)?.[0] ?? '';
+      const cap = /^["“(]*[A-Z]/.test(typed) && (a === 0 || !!lead || /[.?!]["”’)]*$/.test(tokens[a - 1]));
       // "I'm" is one token of two words: the one that is right stays
       const rest = (from: number, to: number) => words.slice(from, to).filter((x) => x.at === a || x.at === b).map((x) => (x.w === 'i' ? 'I' : x.w));
       const put = [...rest(w, h.from), h.slip.right, ...rest(h.to, words.length)].join(' ');
       const right = cap ? put.charAt(0).toUpperCase() + put.slice(1) : put;
-      segs.push({ wrong: end ? typed.slice(0, -end.length) : typed, right: right + end });
+      segs.push({ wrong: end ? typed.slice(0, -end.length) : typed, right: lead + right + end });
       t = b + 1;
       fixed.push(...words.slice(w, h.from).map((x) => x.w), ...readings(h.slip.right, true)[0].map((x) => x.w));
       w = h.to;

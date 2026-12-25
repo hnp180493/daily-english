@@ -1,5 +1,5 @@
 import { currentPassage, dayPlan, find, lesson, session, startSession, untouched, type Found } from '../core/plan';
-import { addDays, dayOf, progress, type Progress } from '../core/progress';
+import { addDays, progress, type Progress } from '../core/progress';
 import { settings } from '../core/settings';
 import { LEVELS, THEMES, type Passage } from '../core/types';
 import { Marked } from '../ui/bits';
@@ -8,6 +8,7 @@ import { LessonCards, LevelNote, Levels, OwnCard, Themes } from '../ui/Lessons';
 import { lessonLevels, passagesOf, useFilter, useLevel, useTheme } from '../ui/lessonView';
 import { go } from '../ui/nav';
 import { PassageText } from '../ui/PassageText';
+import { useDay } from '../ui/useDay';
 
 /** The day's session on top, and right under it every passage, to pick one freely. */
 export default function HomePage() {
@@ -40,9 +41,9 @@ function Day() {
   const st = settings.use();
   const p = progress.use();
   const open = session.use();
+  const day = useDay();
   if (!st.level) return null;
 
-  const day = dayOf();
   const plan = dayPlan(st.level, st.perDay, p, day);
   const items = [...plan.review, ...plan.fresh, ...plan.short];
   const left = open && !untouched(open) ? open.items.slice(open.i) : [];
@@ -94,7 +95,7 @@ function Day() {
 
 /** The last seven days, today at the end: which ones had some translating. */
 function Week({ p }: { p: Progress }) {
-  const today = dayOf();
+  const today = useDay();
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
   const on = new Set(p.log.map((t) => t.day));
   const n = days.filter((d) => on.has(d)).length;

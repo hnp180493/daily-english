@@ -64,7 +64,7 @@ function One({ s, f }: { s: Session; f: Found }) {
   const lastOne = s.i === s.items.length - 1;
   const nextLabel = lastOne ? 'Xem kết quả' : 'Câu tiếp';
 
-  const put = (e: Entry) => session.set({ ...session.get()!, log: session.get()!.log.map((x, k) => (k === s.i ? e : x)) });
+  const put = (e: Entry) => session.set({ ...session.get()!, log: session.get()!.log.map((x, k) => (k === s.i ? { at: Date.now(), ...e } : x)) });
   const next = () => {
     hush();
     leave(session.get()!);
@@ -301,7 +301,7 @@ function End({ s }: { s: Session }) {
         <section>
           {ok > 0 && <div className="ring" style={{ '--of': ok / n } as React.CSSProperties} aria-hidden="true"><span><b>{ok}</b>/{n}</span></div>}
           <h1>{ok === n ? `Đúng cả ${n} câu ngay lần đầu` : ok ? `${ok} trên ${n} câu đúng ngay lần đầu` : 'Chưa có câu nào đúng ngay lần đầu'}</h1>
-          <p className="lead">{rows.length && wait ? `${wait === 1 ? 'Từ ngày mai' : `Sau ${wait} ngày`}, mấy câu dưới đây bắt đầu quay lại.` : 'Mẫu câu vừa gặp sẽ quay lại trong câu khác, để bạn nhớ lâu.'}</p>
+          <p className="lead">{rows.length && wait ? `${wait === 1 ? 'Từ ngày mai' : `Sau ${wait} ngày`}, mấy câu dưới đây bắt đầu quay lại.` : s.items.some((id) => find(id)?.sentence.frame || id.startsWith('f:')) ? 'Mẫu câu vừa gặp sẽ quay lại trong câu khác, để bạn nhớ lâu.' : 'Câu nào sai thì app mới cho ôn lại.'}</p>
           <div className="job-go"><a className="go" ref={button} href={s.back} onClick={() => session.set(null)}>Xong</a>{then && <button type="button" className="key" onClick={() => { session.set(null); openLesson(then); }}>Bài tiếp: <span className="cut">{then.title}</span></button>}</div>
           {rows.length > 0 && <ul className="rows gap">{rows.map((r) => <li key={r.id}><b>{r.vi}</b><small>{r.why}</small></li>)}</ul>}
         </section>

@@ -1,9 +1,10 @@
 // The menu: a sidebar on a wide window, a bar on top and tabs at the foot on a phone, as in Nghe Nối Âm.
 import { useEffect, type ReactNode } from 'react';
 import { cardsToItems, settleOpen } from '../core/plan';
-import { dayOf, dueIds, progress } from '../core/progress';
+import { dueIds, progress } from '../core/progress';
 import { AccountMark, AccountRow } from './Account';
 import { Icon, Mark, type IconName } from './Icon';
+import { useDay } from './useDay';
 
 const PAGES: readonly (readonly [to: string, label: string, icon: IconName])[] = [['', 'Hôm nay', 'today'], ['bai', 'Kho bài', 'library'], ['on-tap', 'Ôn tập', 'review'], ['tien-do', 'Tiến độ', 'progress']];
 /** Daily Listening (its old name, still in many comments here: Nghe Nối Âm), served by another repository under this site's address. The whole address, so it also works from localhost. */
@@ -19,7 +20,7 @@ export function Shell({ here, children }: { here: string; children: ReactNode })
   const p = progress.use();
   // back from translating: what was graded last is written down before any page counts
   useEffect(settleOpen, []);
-  const due = cardsToItems(dueIds(p, dayOf()), p).length;
+  const due = cardsToItems(dueIds(p, useDay()), p).length;
   const count = (to: string) => (to === 'on-tap' && due > 0 ? <><b className="due" aria-hidden="true">{due > 99 ? '99+' : due}</b><span className="sr">, {due} câu tới lúc ôn</span></> : null);
   const cur = (to: string) => (here === to ? 'page' as const : undefined);
   return (

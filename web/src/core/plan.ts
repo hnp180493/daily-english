@@ -96,17 +96,25 @@ export function dayPlan(level: Level, perDay: number, p: Progress, day: Day = da
   const due = cardsToItems(dueIds(p, day), p);
   const review = due.slice(0, due.length > REVIEW_MANY ? REVIEW_MANY : REVIEW_MAX);
   const passage = currentPassage(level, p);
-  // reviews take nothing from the day's new ones, until so many wait that new ones would only add to the pile
-  const most = due.length > REVIEW_PILE ? Math.ceil(perDay / 2) : perDay;
-  // sentences met for the first time today
+  // sentences met for the first time today = not in here
   const before = new Set(p.log.filter((t) => t.day < day).map((t) => t.id));
+  const reviewed = new Set(p.log.filter((t) => t.day === day && before.has(t.id)).map((t) => t.id)).size;
+  // reviews take nothing from the day's new ones, until so many wait that new ones would only add to the pile
+  const most = due.length + reviewed > REVIEW_PILE ? Math.ceil(perDay / 2) : perDay;
   const doneToday = new Set(p.log.filter((t) => t.day === day && t.id.startsWith('s:') && !before.has(t.id)).map((t) => t.id)).size;
   const need = more ? most : most - doneToday;
   let fresh: string[] = [];
-  if (passage && (more || doneToday < most)) {
-    const left = sentenceIds(passage).filter((id) => !p.seen[id]);
+  const left = passage ? sentenceIds(passage).filter((id) => !p.seen[id]) : [];
+  // a story that ended today with at least half of the day's number done is a day's work: the next one is for tomorrow
+  const enough = !!passage && left.length === sentenceIds(passage).length && doneToday * 2 >= most;
+  if (passage && (more || (doneToday < most && !enough))) {
     // one sentence alone at the end of a passage is taken along
     fresh = left.length <= need + 1 ? left : left.slice(0, need);
+    // only a sentence or so left of a story: the next one begins in the same session
+    if (fresh.length * 2 < need) {
+      const then = currentPassage(level, { ...p, seen: { ...p.seen, ...Object.fromEntries(fresh.map((id) => [id, { day, at: 0, ok: true }])) } });
+      if (then && then.id !== passage.id) fresh = [...fresh, ...sentenceIds(then).filter((id) => !p.seen[id]).slice(0, need - fresh.length)];
+    }
   }
   const inReview = new Set(review.map((id) => find(id)?.frame?.id));
   const frames = [...new Set(fresh.flatMap((id) => find(id)?.frame ?? []))].filter((f) => !inReview.has(f.id)).slice(0, SHORT_MAX);
@@ -122,6 +130,8 @@ export interface Entry {
   mine?: boolean;
   think?: number;
   topics?: Topic[];
+  /** When it was graded: it counts for that day, whenever the learner goes on. */
+  at?: number;
 }
 export interface Session {
   title: string;
@@ -134,19 +144,22 @@ export interface Session {
   text: string;
   /** How many hints of the sentence on screen are open. */
   hints?: number;
+  /** When it began. */
+  at?: number;
 }
 export const session = stored<Session | null>('session', (raw) => {
   if (!isObject(raw) || !Array.isArray(raw.items) || !Array.isArray(raw.log)) return null;
   const items = raw.items.filter((x): x is string => typeof x === 'string');
   const i = Number(raw.i);
   if (!items.length || items.length !== raw.items.length || !(i >= 0 && i <= items.length) || items.some((id) => !find(id))) return null;
-  return { title: String(raw.title ?? ''), back: String(raw.back ?? '#/'), items, i, log: items.map((_, k) => (isObject((raw.log as unknown[])[k]) ? ((raw.log as unknown[])[k] as Entry) : null)), text: typeof raw.text === 'string' ? raw.text : '', hints: Number(raw.hints) || 0 };
+  return { title: String(raw.title ?? ''), back: String(raw.back ?? '#/'), items, i, log: items.map((_, k) => (isObject((raw.log as unknown[])[k]) ? ((raw.log as unknown[])[k] as Entry) : null)), text: typeof raw.text === 'string' ? raw.text : '', hints: Number(raw.hints) || 0, at: Number(raw.at) || 0 };
 });
 /** Writes what the sentence on screen ended as and goes to the next one. */
 export function leave(s: Session): void {
   const e = s.log[s.i];
   const f = find(s.items[s.i]);
-  if (e && f) progress.set(record(progress.get(), { id: f.id, ok: e.ok, hint: e.hint, mine: e.mine, think: e.think, topics: e.topics, frame: f.sentence.frame }, dayOf()));
+  const at = e?.at ?? Date.now();
+  if (e && f) progress.set(record(progress.get(), { id: f.id, ok: e.ok, hint: e.hint, mine: e.mine, think: e.think, topics: e.topics, frame: f.sentence.frame }, dayOf(at), at));
   session.set({ ...s, i: s.i + 1, text: '', hints: 0 });
 }
 /** A session left right after a sentence was graded: that grade counts, the learner saw the answer. */
@@ -158,7 +171,7 @@ export function settleOpen(): void {
 export const untouched = (s: Session): boolean => s.i === 0 && !s.log[0] && !s.hints && !s.text.trim();
 export function startSession(title: string, back: string, items: string[]): void {
   settleOpen();
-  session.set({ title, back, items: [...new Set(items)], i: 0, log: items.map(() => null), text: '' });
+  session.set({ title, back, items: [...new Set(items)], i: 0, log: items.map(() => null), text: '', at: Date.now() });
 }
 
 /** Opens a passage where the learner left it, with what was already typed; a finished one starts over. */

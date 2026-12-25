@@ -109,11 +109,18 @@ export function record(p: Progress, o: Outcome, day: Day, at = Date.now()): Prog
     else delete cards[id];
   };
   const own = frameOf(o.id);
-  if (own) put(`f:${own}`, moved(cards[`f:${own}`], o.ok, day, true));
+  // right with the hint open: the same wait again, a step up is for remembering it alone
+  const again = (c: Card): Card => (c.due > day ? c : { ...c, due: addDays(day, WAITS[0]) });
+  if (own) {
+    const c = cards[`f:${own}`];
+    put(`f:${own}`, c && o.ok && o.hint ? again(c) : moved(c, o.ok, day, true));
+  }
   else {
     // right, but with a hint or on the learner's word: once more, and one right answer then ends it
-    if (o.ok && (o.hint || o.mine)) put(o.id, { due: addDays(day, WAITS[0]), step: WAITS.length - 1, miss: cards[o.id]?.miss ?? 0 });
-    else put(o.id, moved(cards[o.id], o.ok, day, false));
+    const c = cards[o.id];
+    if (o.ok && c && o.hint) put(o.id, again(c));
+    else if (o.ok && !c && (o.hint || o.mine)) put(o.id, { due: addDays(day, WAITS[0]), step: WAITS.length - 1, miss: 0 });
+    else put(o.id, moved(c, o.ok, day, false));
     if (o.frame && !cards[`f:${o.frame}`]) cards[`f:${o.frame}`] = { due: addDays(day, o.ok ? WAITS[0] : 1), step: 0, miss: 0 };
   }
   const entry: Try = { day, at, id: o.id, ok: o.ok, ...(o.hint ? { hint: true as const } : {}), ...(o.think !== undefined ? { think: o.think } : {}), ...(o.topics?.length && !o.mine ? { topics: o.topics } : {}) };

@@ -76,7 +76,7 @@ export function mergeDocs(a: Doc, b: Doc): Doc {
   for (const p of [...a.own, ...b.own]) if (!gone.includes(p.id)) own.set(p.id, own.has(p.id) ? last(text, own.get(p.id)!, p) : p);
   return {
     v: 1,
-    settings: last((x, y) => x.at - y.at || x.level - y.level || x.perDay - y.perDay, a.settings, b.settings),
+    settings: last((x, y) => Number(x.level > 0) - Number(y.level > 0) || x.at - y.at || x.level - y.level || x.perDay - y.perDay, a.settings, b.settings),
     progress: mergeProgress(a.progress, b.progress),
     own: [...own.values()].sort((x, y) => down(x.id, y.id)),
     gone,
@@ -97,5 +97,14 @@ export function applyDoc(d: Doc): void {
   goneTexts.set(d.gone);
   ownTexts.set(d.own);
   // a session on a text that is not here any more cannot go on
-  if (session.get()?.items.some((id) => !find(id))) session.set(null);
+  const s = session.get();
+  if (s?.items.some((id) => !find(id))) return void session.set(null);
+  if (!s?.at) return;
+  // sentences done on another machine since this session began are not asked again; the one on screen is left alone
+  const open = globalThis.window?.location?.hash === '#/dich' || !!s.log[s.i] || !!s.text.trim();
+  const from = open ? s.i + 1 : s.i;
+  const keep = s.items.map((id, k) => k < from || !((d.progress.seen[id]?.at ?? 0) > s.at!));
+  if (keep.every(Boolean)) return;
+  const items = s.items.filter((_, k) => keep[k]);
+  session.set(items.length > s.i ? { ...s, items, log: s.log.filter((_, k) => keep[k]) } : null);
 }

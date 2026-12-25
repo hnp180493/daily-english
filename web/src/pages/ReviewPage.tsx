@@ -1,13 +1,14 @@
 import { FRAME_BY_ID } from '../content';
 import { cardsToItems, find, startSession } from '../core/plan';
-import { dayOf, daysBetween, dueIds, progress } from '../core/progress';
+import { daysBetween, dueIds, progress } from '../core/progress';
 import { Icon } from '../ui/Icon';
 import { go } from '../ui/nav';
+import { useDay } from '../ui/useDay';
 
 const ROUND = 10;
 export default function ReviewPage() {
   const p = progress.use();
-  const day = dayOf();
+  const day = useDay();
   const due = cardsToItems(dueIds(p, day), p);
   const when = (d: string) => (daysBetween(day, d) === 1 ? 'Mai' : `${daysBetween(day, d)} ngày nữa`);
   const later = new Map<string, string[]>();

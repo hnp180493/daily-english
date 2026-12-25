@@ -135,6 +135,8 @@ function readNamed(text: string, whole: boolean): Said | null {
     else if (m && (name === 'correct' || name === 'right')) m.right = value;
     else if (m && name === 'why') m.why = done ? value : soFarOf(value);
   }
+  // some models slip a Chinese word into their Vietnamese
+  for (const x of out.mistakes) x.why = x.why.replace(/[\u3040-\u30ff\u3400-\u9fff]+/g, ' ').replace(/ {2,}/g, ' ').trim();
   out.mistakes = out.mistakes.filter((x) => x.why && !nothing(x.wrong ?? '', x.right ?? ''));
   return any ? out : null;
 }
@@ -180,6 +182,7 @@ export async function gradeWithAi(f: Found, text: string, signal?: AbortSignal, 
   const typed = text.trim().replace(/\s+/g, ' ');
   const changed = (a: Answer | null): boolean => !!a && !a.right && !sameWords(typed, a.corrected);
   let got = '';
+  let broken = false;
   try {
     const r = await aiStream(
       // no thinking first: the learner waits, and writing the corrected sentence is the thinking
@@ -195,12 +198,15 @@ export async function gradeWithAi(f: Found, text: string, signal?: AbortSignal, 
   } catch (e) {
     // broken off after the corrected sentence: what is there is worth showing
     if (signal?.aborted || !changed(readAnswer(got, false, typed, f.sentence))) throw e;
+    broken = true;
   }
   if (!got.trim()) throw new Error('AI trả lời trống.');
-  const a = readAnswer(got, true, typed, f.sentence);
+  // of an answer that was cut off, the last line is no reason yet
+  const whole = broken ? readAnswer(got.slice(0, got.lastIndexOf('\n') + 1), true, typed, f.sentence) : null;
+  const a = whole && changed(whole) ? whole : readAnswer(got, true, typed, f.sentence);
   // nothing in it can be read: what the app knows by itself is better than a guess
   if (!a) return gradeLocally(f.sentence, typed);
   // no OK, and yet nothing put right: that is no answer, and never a "Đúng"
   if (!a.right && !changed(a) && (a.mistakes.length || a.corrected === typed)) return gradeLocally(f.sentence, typed);
-  return fromAi(typed, a);
+  return broken ? { ...fromAi(typed, a), sub: 'AI bị ngắt giữa chừng, chưa kịp giải thích hết.' } : fromAi(typed, a);
 }

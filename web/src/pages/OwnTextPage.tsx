@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useAiStatus } from '../core/ai';
+import { NO_TEXT_PROVIDER, useAiConfig, useAiStatus } from '../core/ai';
 import { cutSentences, makeOwnText, OWN_MAX_CHARS, OWN_MAX_SENTENCES, ownTexts } from '../core/ownText';
 import { stored } from '../core/store';
 import { Label, Thinking } from '../ui/bits';
@@ -9,6 +9,8 @@ const draft = stored<string>('own-draft', (r) => (typeof r === 'string' ? r : ''
 
 export default function OwnTextPage() {
   const ai = useAiStatus().configured;
+  const config = useAiConfig();
+  const off = config.defaultTextProvider === NO_TEXT_PROVIDER && config.providers.length > 0;
   const text = draft.use();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -46,7 +48,7 @@ export default function OwnTextPage() {
           <button type="button" className="go" aria-disabled={busy} onClick={() => void make()}><Label busy={busy}>Soạn câu để dịch</Label></button>
         </>
       ) : (
-        <><p className="tip">Phần này cần AI soạn câu mẫu, mà app chưa có key nào. Key Gemini lấy miễn phí, dán một lần là xong.</p><a className="go" href="#/cai-dat">Thêm key AI</a></>
+        <><p className="tip">{off ? 'Phần này cần AI soạn câu mẫu, mà bạn đang chọn Không dùng AI. Bật lại trong Cài đặt là dùng được.' : 'Phần này cần AI soạn câu mẫu, mà app chưa có key nào. Key Gemini lấy miễn phí, dán một lần là xong.'}</p><a className="go" href="#/cai-dat">{off ? 'Mở Cài đặt' : 'Thêm key AI'}</a></>
       )}
     </main>
   );

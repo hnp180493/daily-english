@@ -1,10 +1,11 @@
 import { FRAME_BY_ID, FRAMES, PASSAGES } from '../content';
 import { find, levelLessons } from '../core/plan';
-import { addDays, dayOf, habits, progress, THINK_MIN, thinking, usableFrames, type Progress } from '../core/progress';
+import { addDays, habits, progress, THINK_MIN, thinking, usableFrames, type Progress } from '../core/progress';
 import { LEVEL_IDS, LEVELS, TOPICS } from '../core/types';
 import { LEVEL_ART } from '../ui/art';
 import { Art, Icon } from '../ui/Icon';
 import { lookAt, passagesOf } from '../ui/lessonView';
+import { useDay } from '../ui/useDay';
 
 /** The passages finished in each level; before the first one, what each level has. */
 function ByLevel({ p }: { p: Progress }) {
@@ -50,7 +51,7 @@ function Before({ p }: { p: Progress }) {
 const sec = (n: number) => `${n.toFixed(1).replace('.', ',')} giây`;
 export default function ProgressPage() {
   const p = progress.use();
-  const day = dayOf();
+  const day = useDay();
   if (!p.log.length) return <Before p={p} />;
   const count = new Map<string, number>();
   for (const t of p.log) count.set(t.day, (count.get(t.day) ?? 0) + 1);
