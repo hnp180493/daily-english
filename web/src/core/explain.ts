@@ -16,12 +16,26 @@ export interface Point {
 export function points(g: Pick<Grade, 'segs' | 'mistakes' | 'paired'>): { points: Point[]; rest: Mistake[] } {
   const list = g.segs.filter((s): s is Extract<Seg, { wrong: string }> => 'wrong' in s).map((s): Point => ({ wrong: s.wrong.replace(/[.,!?]+$/, ''), right: s.right.replace(/[.,!?]+$/, ''), reasons: [] }));
   if (g.paired && list.length === g.mistakes.length) return { points: list.map((p, i) => ({ ...p, reasons: [g.mistakes[i]] })), rest: [] };
+  const known = new Map<Mistake, Point>();
+  let n = 0;
+  for (const s of g.segs) {
+    if ('same' in s) continue;
+    const p = list[n++];
+    const m = s.by === undefined ? undefined : g.mistakes[s.by];
+    if (!m) continue;
+    p.reasons.push(m);
+    known.set(m, p);
+  }
   const left: Mistake[] = [];
   const near = (p: Point, said: string[]) => {
-    const [w, r] = [new Set(words(p.wrong)), new Set(words(p.right))];
+    // what the correction changes, not the words it has on both sides
+    const [a, b] = [words(p.wrong), words(p.right)];
+    const [w, r] = [new Set(a.filter((x) => !b.includes(x))), new Set(b.filter((x) => !a.includes(x)))];
+    if (!w.size && !r.size) a.forEach((x) => w.add(x));
     return said.reduce((n, x) => n + (w.has(x) ? 2 : 0) + (r.has(x) ? 2 : 0), 0);
   };
   for (const m of g.mistakes) {
+    if (known.has(m)) continue;
     const said = [...new Set([...quoted(m.why), ...words(`${m.wrong ?? ''} ${m.right ?? ''}`)])];
     const best = list.map((p) => ({ p, n: near(p, said) - p.reasons.length })).sort((a, b) => b.n - a.n)[0];
     if (best && best.n > 0) best.p.reasons.push(m);
@@ -78,15 +92,18 @@ export function spots(g: Pick<Grade, 'segs' | 'mistakes' | 'paired'>): Spot[] {
 }
 
 const FIX_MOST = 3;
-/** How much of what was typed can stay, in words: also a word that a correction has again ("two version" → "the two versions"). */
+/** How much of what was typed can stay as it is, in words. */
 export function kept(g: Pick<Grade, 'segs'>): { kept: number; all: number } {
-  const list = (t: string) => t.split(/\s+/).filter(Boolean).map(bare);
+  const count = (t: string) => t.split(/\s+/).filter(Boolean).length;
+  return g.segs.reduce((n, s) => ('same' in s ? { kept: n.kept + count(s.same), all: n.all + count(s.same) } : { ...n, all: n.all + count(s.wrong) }), { kept: 0, all: 0 });
+}
+/** How many of the learner's words are of use: those, and the ones a correction has again ("two version" → "the two versions"). */
+export function usable(g: Pick<Grade, 'segs'>): number {
   return g.segs.reduce((n, s) => {
-    const mine = list('same' in s ? s.same : s.wrong);
-    const there = list('same' in s ? '' : s.right);
-    const again = mine.filter((w) => there.includes(w) && there.splice(there.indexOf(w), 1)).length;
-    return { kept: n.kept + ('same' in s ? mine.length : again), all: n.all + mine.length };
-  }, { kept: 0, all: 0 });
+    if ('same' in s) return n;
+    const there = s.right.split(/\s+/).map(bare);
+    return n + s.wrong.split(/\s+/).map(bare).filter((w) => w && there.includes(w) && there.splice(there.indexOf(w), 1)).length;
+  }, kept(g).kept);
 }
 /** Where the first of the places is in what was typed: behind the wrong word, or where the missing one goes. */
 export function caretOf(typed: string, segs: readonly Seg[]): number {

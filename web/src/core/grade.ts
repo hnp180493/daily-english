@@ -141,38 +141,47 @@ export function byRows(typed: string, right: string, rows: readonly { wrong: str
   }
   return { segs, order };
 }
+/** Right words between two changes of one correction, at most: "do we eat" → "are we eating". */
+const BETWEEN = 3;
 /**
  * When the corrections do not explain every change: those that have their place in the marked sentence are one place each
  * ("two version" → "the two versions"), not one for every word in them. The other changes stay as they are.
  */
 export function gather(segs: readonly Seg[], rows: readonly { wrong: string; right: string }[]): Seg[] {
-  interface Word { a: string; b: string; same: boolean; row: number }
-  const all = segs.flatMap((s): Word[] => ('same' in s ? splitWords(s.same).map((w) => ({ a: w, b: w, same: true, row: -1 })) : [...splitWords(s.wrong).map((w) => ({ a: w, b: '', same: false, row: -1 })), ...splitWords(s.right).map((w) => ({ a: '', b: w, same: false, row: -1 }))]));
+  interface Word { a: string; b: string; same: boolean; seg: number; by: number }
+  const all = segs.flatMap((s, seg): Word[] => ('same' in s ? splitWords(s.same).map((w) => ({ a: w, b: w, same: true, seg, by: -1 })) : [...splitWords(s.wrong).map((w) => ({ a: w, b: '', same: false, seg, by: -1 })), ...splitWords(s.right).map((w) => ({ a: '', b: w, same: false, seg, by: -1 }))]));
   const plain = (list: readonly string[]) => list.map(bare).filter(Boolean).join(' ');
-  rows.forEach((x, n) => {
-    const [w, c] = [plain(splitWords(tidy(x.wrong))), plain(splitWords(tidy(x.right)))];
-    if (w === c) return;
+  const place = (w: string, c: string): readonly [number, number] | null => {
     for (let i = 0; i < all.length; i++) {
-      // it begins and ends with a change: words it repeats beside them are not struck out
-      for (let k = i; k < all.length && all[k].row < 0; k++) {
+      for (let k = i; k < all.length && all[k].by < 0; k++) {
         const part = all.slice(i, k + 1);
-        if (plain(part.map((y) => y.a)) !== w || plain(part.map((y) => y.b)) !== c) continue;
+        if (plain(part.map((x) => x.a)) !== w || plain(part.map((x) => x.b)) !== c) continue;
+        // it begins and ends with a change: words it repeats beside them are not struck out
         let [from, to] = [i, k];
         while (all[from].same) from++;
         while (all[to].same) to--;
-        for (let y = from; y <= to; y++) all[y].row = n;
-        return;
+        // a change is taken whole ("go to" → "went", never "go" → nothing), and one with much between its ends is no one place
+        const cut = [[from, from - 1], [to, to + 1]].some(([x, y]) => all[y]?.seg === all[x].seg);
+        const inside = all.slice(from, to + 1).filter((x) => x.same).map((x) => x.seg);
+        if (!cut && inside.every((x) => inside.filter((y) => y === x).length <= BETWEEN)) return [from, to];
       }
     }
-  });
+    return null;
+  };
+  // the smallest first: a line about the whole sentence does not swallow the others
+  const list = rows.map((x, by) => ({ by, w: plain(splitWords(tidy(x.wrong))), c: plain(splitWords(tidy(x.right))) })).filter((x) => x.w !== x.c).sort((x, y) => x.w.length + x.c.length - y.w.length - y.c.length);
+  for (const { by, w, c } of list) {
+    const at = place(w, c);
+    if (at) for (let y = at[0]; y <= at[1]; y++) all[y].by = by;
+  }
   const out: Seg[] = [];
-  const text = (list: readonly string[]) => list.filter(Boolean).join(' ');
+  const text = (part: readonly string[]) => part.filter(Boolean).join(' ');
   for (let i = 0; i < all.length; ) {
-    const kind = (x: Word) => (x.row >= 0 ? x.row : x.same ? -1 : -2);
+    const { by, seg } = all[i];
     let k = i;
-    while (k < all.length && kind(all[k]) === kind(all[i])) k++;
+    while (k < all.length && all[k].by === by && (by >= 0 || all[k].seg === seg)) k++;
     const part = all.slice(i, k);
-    out.push(kind(all[i]) === -1 ? { same: text(part.map((x) => x.b)) } : { wrong: text(part.map((x) => x.a)), right: text(part.map((x) => x.b)) });
+    out.push(by < 0 && all[i].same ? { same: text(part.map((x) => x.b)) } : { wrong: text(part.map((x) => x.a)), right: text(part.map((x) => x.b)), ...(by < 0 ? {} : { by }) });
     i = k;
   }
   return out;

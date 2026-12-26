@@ -1,6 +1,6 @@
 // Slips of the first weeks that a learner met: each one stays fixed.
 import { expect, test } from 'vitest';
-import { headOf, kept, points } from './explain';
+import { fixable, headOf, points, usable } from './explain';
 import { fromAi, readAnswer } from './aiGrade';
 import { byRows, diffWords, gather, gradeLocally, rightText, shortened } from './grade';
 import { applyDoc, cleanDoc, emptyDoc, mergeDocs } from './merge';
@@ -107,7 +107,6 @@ test('what an AI changes in two places for one reason is one place, and a "yet" 
 test('a sentence the AI wrote half anew: a place for each mistake it speaks of, not for each word', () => {
   const typed = 'not care about the skin but two version of Snape make people think different when see Harry, funny right?';
   const corrected = "It's not about skin color, but the two versions of Snape make people think differently when they see Harry, which is funny.";
-  const m = (topic: string, wrong: string, right: string) => ({ topic, wrong, right, why: `Vì sao *${right}*.` });
   const all = [m('sai-nghia', 'not care about the skin', "It's not about skin color"), m('so-nhieu', 'two version', 'the two versions'), m('tu-loai', 'think different', 'think differently'), m('thieu-chu', 'when see', 'when they see'), m('dung-tu', 'funny right?', 'which is funny.')];
   // every change has its reason
   expect(headOf(fromAi(typed, { right: false, corrected, mistakes: all }))).toBe('Chưa đúng ý, sai 5 chỗ');
@@ -119,9 +118,45 @@ test('a sentence the AI wrote half anew: a place for each mistake it speaks of, 
   ]);
   expect(headOf(g)).toBe('Chưa đúng ý, sai nhiều chỗ');
   // "about", "skin", "two" and the like are the learner's own, and right
-  expect(kept(g)).toEqual({ kept: 14, all: 19 });
+  expect(usable(g)).toBe(14);
   // few of them: they can be counted
   expect(headOf(fromAi('I go home and sleep', { right: false, corrected: 'I went home and slept', mistakes: [m('qua-khu', 'go', 'went')] }))).toBe('Đúng ý, sai 2 chỗ');
+});
+const m = (topic: string, wrong: string, right: string, why = `Vì sao *${right || wrong}*.`) => ({ topic, wrong, right, why });
+test('a correction never cuts a change in two, and a line about the whole sentence does not swallow the others', () => {
+  const cut = fromAi('Yesterday he go to home late and eat alone', { right: false, corrected: 'Yesterday he went home late and ate alone', mistakes: [m('qua-khu', 'go', 'went'), m('gioi-tu', 'to', '')] });
+  expect(points(cut).points.map((p) => [p.wrong, p.right, p.reasons.length])).toEqual([['go to', 'went', 2], ['eat', 'ate', 0]]);
+  const typed = 'Yesterday I go to the school with my friend by bike';
+  const corrected = 'I went to school with my friends by bike yesterday';
+  const whole = fromAi(typed, { right: false, corrected, mistakes: [m('trat-tu', typed, corrected, 'Nói trước *yesterday* cũng được.'), m('qua-khu', 'go', 'went'), m('mao-tu', 'the', ''), m('so-nhieu', 'friend', 'friends')] });
+  expect(points(whole).points.map((p) => [p.wrong, p.right])).toEqual([['Yesterday', ''], ['go', 'went'], ['the', ''], ['friend', 'friends'], ['', 'yesterday']]);
+  expect(points(whole).points.flatMap((p) => p.reasons)).toHaveLength(4);
+});
+test('a reason stands on the place it was written for, not on a longer one with the same small words', () => {
+  const g = fromAi('I go to the market for buy fish and visit friend at hospital', { right: false, corrected: 'I went to the market to buy fish and visited a friend at the hospital', mistakes: [m('dang-tu', 'go to the market for buy', 'went to the market to buy'), m('mao-tu', 'hospital', 'the hospital', 'Bệnh viện cụ thể nên có *the*.')] });
+  expect(points(g).points.map((p) => [p.wrong, p.right, p.reasons[0]?.topic])).toEqual([['go to the market for', 'went to the market to', 'dang-tu'], ['visit', 'visited a', undefined], ['', 'the', 'mao-tu']]);
+});
+test('one word of the sample is no try: the answer is shown', () => {
+  const g = gradeLocally(find('s:com-toi:0')!.sentence, 'hungry');
+  expect([g.verdict, fixable(g)]).toEqual(['bad', false]);
+});
+test('whatever the lines of the AI are, the marks still read as what was typed and as the corrected sentence', () => {
+  const pool = 'i go went to the a home school with my friend friends and when they see it is not about two version versions late'.split(' ');
+  let x = 7;
+  const next = (n: number) => (x = (x * 48271) % 2147483647) % n;
+  const some = (n: number) => Array.from({ length: next(n) + 1 }, () => pool[next(pool.length)]);
+  const read = (segs: ReturnType<typeof gather>, side: 'wrong' | 'right') => segs.map((s) => ('same' in s ? s.same : s[side])).filter(Boolean).join(' ');
+  for (let i = 0; i < 1500; i++) {
+    const typed = some(12);
+    const right = typed.flatMap((w) => (next(4) ? [w] : next(2) ? some(2) : []));
+    const part = (list: string[]) => { const from = next(list.length + 1); return list.slice(from, from + next(5)).join(' '); };
+    const rows = Array.from({ length: next(6) }, () => row(part(typed), part(right)));
+    const d = diffWords(typed.join(' '), right.join(' '));
+    const made = gather(d, rows);
+    expect(read(made, 'wrong')).toBe(read(d, 'wrong'));
+    expect(read(made, 'right')).toBe(read(d, 'right'));
+    expect(made.filter((s) => 'wrong' in s).length).toBeLessThanOrEqual(d.filter((s) => 'wrong' in s).length);
+  }
 });
 test('corrections without a place in the sentence change nothing in the marks', () => {
   const d = diffWords('He told to me go to home', 'He told me to go home');

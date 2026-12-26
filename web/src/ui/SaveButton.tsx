@@ -13,5 +13,6 @@ export function SaveButton({ id, words, hot }: { id: string; words?: boolean; ho
     toggleSaved(id);
   };
   if (words) return <button type="button" className={on ? 'kept' : undefined} onClick={press}><Icon name="save" size={18} />{on ? 'Đã lưu' : `Lưu ${what}`}</button>;
-  return <button type="button" className="save" aria-pressed={on} aria-label={`Lưu ${what} này`} title={`${on ? 'Bỏ lưu' : `Lưu ${what} này`}${hot ? ' (S)' : ''}`} data-key={hot ? 'save' : undefined} onClick={press}><Icon name="save" size={22} /></button>;
+  // a click leaves the focus where it was: Enter still goes on to the next sentence
+  return <button type="button" className="save" onMouseDown={(e) => e.preventDefault()} aria-pressed={on} aria-label={`Lưu ${what} này`} title={`${on ? 'Bỏ lưu' : `Lưu ${what} này`}${hot ? ' (S)' : ''}`} data-key={hot ? 'save' : undefined} onClick={press}><Icon name="save" size={22} /></button>;
 }

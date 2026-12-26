@@ -88,7 +88,7 @@ function oneVerb(segs: readonly Seg[]): Seg[] {
     const forms = 'wrong' in s && [wordsOf(s.wrong), wordsOf(s.right)];
     if (small && between && 'same' in between && between.same.split(' ').length < 4 && !/[.,!?;:]/.test(between.same) && forms && forms.every((w) => w.length === 1) && forms[0][0].slice(0, 2) === forms[1][0].slice(0, 2)) {
       const whole = (a: string, c: string) => `${a} ${between.same} ${c}`.trim();
-      out.splice(-2, 2, { wrong: whole(helper.wrong, (s as { wrong: string }).wrong), right: whole(helper.right, (s as { right: string }).right) });
+      out.splice(-2, 2, { wrong: whole(helper.wrong, (s as { wrong: string }).wrong), right: whole(helper.right, (s as { right: string }).right), ...((helper.by ?? s.by) === undefined ? {} : { by: helper.by ?? s.by }) });
     } else out.push(s);
   }
   return out;

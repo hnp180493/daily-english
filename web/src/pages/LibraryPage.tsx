@@ -60,11 +60,12 @@ const SHOWN_FIRST = 12;
 function SavedTab() {
   const p = progress.use();
   ownTexts.use();
-  const now = savedIds(saved.use());
-  // taken out by mistake, it is still here to be put back; the next visit does without it
+  const marks = saved.use();
+  const now = savedIds(marks);
+  // taken out by mistake, it is still here to be put back; the next visit does without it (no mark at all: somebody else signed in)
   const [first] = useState(now);
   const [all, setAll] = useState(false);
-  const ids = [...now.filter((id) => !first.includes(id)), ...first];
+  const ids = [...now.filter((id) => !first.includes(id)), ...first.filter((id) => marks[id])];
   const lessons = ids.flatMap((id) => (id.startsWith('p:') ? (passageById(id.slice(2)) ?? []) : []));
   const sentences = ids.filter(find);
   // the ones not seen for the longest time

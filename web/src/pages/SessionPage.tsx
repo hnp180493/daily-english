@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useAiStatus } from '../core/ai';
 import { gradeWithAi } from '../core/aiGrade';
-import { caretOf, fixable, headOf, kept as keptOf, spots } from '../core/explain';
+import { caretOf, fixable, headOf, kept as keptOf, spots, usable } from '../core/explain';
 import { diffWords, gradeLocally, rightText, samePlain, sameWords } from '../core/grade';
 import { find, leave, lesson, session, type Entry, type Found, type Session } from '../core/plan';
 import { dayOf, daysBetween, progress } from '../core/progress';
@@ -47,7 +47,7 @@ const inEnglish = (s: Session, passage: Passage, seen: Record<string, unknown>) 
 const SHOWN: Partial<Record<KeyName, string>> = { listen: 'Ctrl Space', skip: 'Ctrl ]', again: 'R', right: '1', wrong: '2' };
 
 /** Their sentence put right, kept with it. Nothing for what was no try at a translation. */
-const fixOf = (g: Grade): string | undefined => (g.verdict === 'bad' && g.segs.some((x) => 'same' in x) ? rightText(g.segs) : undefined);
+const fixOf = (g: Grade): string | undefined => (g.verdict === 'bad' && (g.segs.some((x) => 'same' in x) || g.mistakes.length > 0) ? rightText(g.segs) : undefined);
 
 /** 'fix' = wrong the first time: the learner is told where and what kind, and has one go before the answer is shown. */
 type Step = 'ask' | 'fix' | 'checking' | 'done' | 'skipped';
@@ -323,7 +323,7 @@ function One({ s, f }: { s: Session; f: Found }) {
     mid = <>{head(grade.head, grade.sub, 'bad')}<p className="fix" lang="en"><del>{typed}</del></p><Sample label="Câu mẫu" sentence={q.model} frame={f.frame} note /></>;
     dock = <>{listen(q.model)}{redoOrNext}</>;
   } else if (grade.verdict === 'bad') {
-    const sub = grade.sub ?? (kept ? `${kept} trên ${count(typed)} từ của bạn dùng được.` : '');
+    const sub = grade.sub ?? (usable(grade) ? `${usable(grade)} trên ${count(typed)} từ của bạn dùng được.` : '');
     mid = (
       <>
         {head(headOf(grade), sub, 'bad')}

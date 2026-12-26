@@ -82,7 +82,7 @@ export interface Passage {
 }
 
 /** A piece of the learner's sentence: as it is, or with what is wrong and what stands there instead. */
-export type Seg = { same: string } | { wrong: string; right: string };
+export type Seg = { same: string } | { wrong: string; right: string; /** Which of the grade's mistakes this is, where it is known. */ by?: number };
 export interface Mistake {
   topic: Topic;
   why: string;
