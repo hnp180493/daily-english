@@ -23,7 +23,7 @@ export const KEY_ROWS: readonly (readonly [readonly string[], string])[] = [
   [['Enter'], 'Kiểm tra, rồi đi tiếp'],
   [['Ctrl', 'Space'], 'Nghe câu đúng'],
   [['Ctrl', '/'], 'Gợi ý'],
-  [['Ctrl', ']'], 'Bỏ qua, sang câu tiếp'],
+  [['Ctrl', ']'], 'Bỏ qua, xem đáp án, sang câu tiếp'],
   [['R'], 'Dịch lại'],
   [['1'], 'Mình dịch đúng'],
   [['2'], 'Mình dịch sai'],

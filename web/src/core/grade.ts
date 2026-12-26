@@ -17,6 +17,11 @@ function accepted(s: Gradable): Set<string> {
   if (!set) keySets.set(s, (set = new Set(answers(s).flatMap((a) => keysOf(a, true)))));
   return set;
 }
+/** Written with these very words: "it is" is not "it's" where "it has" is meant. */
+export const samePlain = (typed: string, right: string): boolean => {
+  const kr = new Set(keysOf(right, true));
+  return keysOf(typed).some((k) => kr.has(k));
+};
 export const isRight = (s: Gradable, text: string): boolean => keysOf(text).some((k) => accepted(s).has(k));
 export const sameWords = (a: string, b: string): boolean => {
   const kb = new Set(keysOf(b));
@@ -25,7 +30,7 @@ export const sameWords = (a: string, b: string): boolean => {
 
 /** Typed without its marks (cafe, Da Lat) a word is the same word. */
 export const bare = (w: string): string => w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[’‘]/g, "'").replace(/^[^a-z0-9']+|[^a-z0-9']+$/gi, '');
-const tail = (w: string): string => /[^A-Za-z0-9'’"“”)]+$/.exec(w)?.[0] ?? '';
+const tail = (w: string): string => /[^\p{L}\p{M}\p{N}'’"“”)]+$/u.exec(w)?.[0] ?? '';
 
 /** Joins neighbours of a kind, so "a wrong, b wrong" is one mark. */
 function join(raw: Seg[]): Seg[] {
@@ -280,6 +285,7 @@ export function gradeLocally(s: Gradable, text: string): Grade & { sure: boolean
       ...(known.whole ? {} : { sub: 'Phần còn lại app chưa chắc. Bạn so thêm với câu mẫu nha.' }),
       segs: trimmed(known.segs),
       mistakes: known.mistakes,
+      paired: true,
       sure: known.whole,
     };
   }

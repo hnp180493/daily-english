@@ -1,8 +1,95 @@
 import { describe, expect, it } from 'vitest';
 import { FRAMES } from '../content';
 import { fromAi, readAnswer } from './aiGrade';
-import { headOf, mark, points } from './explain';
-import type { Sentence } from './types';
+import { caretOf, fixable, headOf, kept, mark, points, spots } from './explain';
+import { gradeLocally, rightText, sameWords, samePlain } from './grade';
+import { find } from './plan';
+import type { Grade, Sentence } from './types';
+
+describe('one go at putting it right alone', () => {
+  const typed = 'This morning I sleep over because I forgot set the clock.';
+  const g = fromAi(typed, {
+    right: false,
+    corrected: 'This morning I overslept because I forgot to set the alarm.',
+    mistakes: [
+      { topic: 'dung-tu', wrong: 'sleep over', right: 'overslept', why: '*Sleep over* là ngủ lại nhà người khác.' },
+      { topic: 'dang-tu', wrong: '', right: 'to', why: 'Sau *forget* phải có *to*.' },
+      { topic: 'dung-tu', wrong: 'clock', right: 'alarm', why: 'Báo thức là *alarm*.' },
+    ],
+  });
+  const bad = (segs: Grade['segs']): Grade => ({ verdict: 'bad', head: '', segs, mistakes: [] });
+
+  it('says where and what kind, never what belongs there', () => {
+    expect(spots(g)).toEqual([
+      { wrong: 'sleep over', after: 'I', topic: 'dung-tu' },
+      { wrong: '', after: 'forgot', topic: 'dang-tu' },
+      { wrong: 'clock', after: 'the', topic: 'dung-tu' },
+    ]);
+    expect(JSON.stringify(spots(g))).not.toMatch(/overslept|alarm|"to"/);
+  });
+  it('has the places before the AI has said what kind they are', () => {
+    const live = fromAi(typed, { right: false, corrected: 'This morning I overslept because I forgot to set the alarm.', mistakes: [] }, true);
+    expect(spots(live).map((s) => [s.wrong, s.topic])).toEqual([['sleep over', undefined], ['', undefined], ['clock', undefined]]);
+    expect(fixable(live)).toBe(true);
+  });
+  it('knows a missing first word, and the word before a gap without its comma', () => {
+    expect(spots(bad([{ wrong: '', right: 'The' }, { same: 'shop is open' }]))).toEqual([{ wrong: '', after: '', topic: undefined }]);
+    expect(spots(bad([{ same: 'Last night,' }, { wrong: '', right: 'I' }, { same: 'slept early.' }]))[0].after).toBe('night');
+  });
+  it('a word missing right behind another mistake is not missing at the start', () => {
+    const go = fromAi('Yesterday I go school by bike.', {
+      right: false,
+      corrected: 'Yesterday I went to school by bike.',
+      mistakes: [{ topic: 'qua-khu', wrong: 'go', right: 'went', why: 'Chuyện hôm qua.' }, { topic: 'gioi-tu', wrong: '', right: 'to', why: 'Đi tới đâu thì có *to*.' }],
+    });
+    expect(spots(go)).toEqual([{ wrong: 'go', after: 'I', topic: 'qua-khu' }, { wrong: '', after: 'go', topic: 'gioi-tu' }]);
+  });
+  it('says which one when the word stands there twice', () => {
+    const s = { model: 'Going to go home and visit my grandma.', also: [], slips: [{ wrong: 'visit to', right: 'visit', topic: 'gioi-tu' as const, why: 'x' }] };
+    expect(spots(gradeLocally(s, 'Going to go home and visit to my grandma.'))).toEqual([{ wrong: 'to', after: 'visit', topic: 'gioi-tu', twice: true }]);
+  });
+  it('two mistakes the app knows by itself keep their own kinds', () => {
+    const s = find('s:di-tre:0')!.sentence;
+    const two = gradeLocally(s, 'I forgot to sleep this morning because I forgot setting my alarm last night.');
+    expect(spots(two).map((x) => [x.wrong, x.topic])).toEqual([['forgot to sleep', 'tung-chu'], ['setting', 'dang-tu']]);
+  });
+  it('a Vietnamese word is not cut at its last letter', () => {
+    const g2 = gradeLocally(find('s:goi-pho:1')!.sentence, "I'll have a bowl phở with rare beef. No green onions, please.");
+    expect(rightText(g2.segs)).toContain('a bowl of phở with');
+  });
+  it('puts the caret behind the first place', () => {
+    const at = (t: string, segs: Grade['segs']) => `${t.slice(0, caretOf(t, segs))}|${t.slice(caretOf(t, segs))}`;
+    expect(at(typed, g.segs)).toBe('This morning I sleep over| because I forgot set the clock.');
+    expect(at('I was a sick, today', [{ same: 'I was' }, { wrong: 'a', right: '' }, { same: 'sick, today' }])).toBe('I was a| sick, today');
+    expect(at('I forgot set it.', [{ same: 'I forgot' }, { wrong: '', right: 'to' }, { same: 'set it.' }])).toBe('I forgot| set it.');
+    expect(at('shop is open', [{ wrong: '', right: 'The' }, { same: 'shop is open' }])).toBe('|shop is open');
+    expect(at('I like it.', [{ same: 'I like' }, { wrong: 'it.', right: 'them.' }])).toBe('I like it|.');
+    // the corrected sentence is written in fewer words, or with other spaces, than the typed one
+    expect(at('I am not sure but he go home.', [{ same: "I'm not sure but he" }, { wrong: 'go', right: 'went' }, { same: 'home.' }])).toBe('I am not sure but he go| home.');
+    expect(at('Yesterday , I go late .', [{ same: 'Yesterday, I' }, { wrong: 'go', right: 'went' }, { same: 'late.' }])).toBe('Yesterday , I go| late .');
+  });
+  it('is only asked for when there are a few places in a sentence that stands', () => {
+    expect(kept(g)).toEqual({ kept: 8, all: 11 });
+    expect(fixable(g)).toBe(true);
+    const gap = { wrong: 'x', right: 'y' };
+    expect(fixable(bad([{ same: 'a b c d e f' }, gap, { same: 'g' }, gap, { same: 'h' }, gap, { same: 'i' }, gap]))).toBe(false);
+    // neighbours are one place
+    expect(fixable(bad([{ same: 'a b c d e f' }, gap, gap, { same: 'g' }, gap, { same: 'h' }, gap]))).toBe(true);
+    expect(fixable(bad([{ same: 'I' }, { wrong: 'very like go market', right: 'love going to the market' }]))).toBe(false);
+    expect(fixable({ ...g, verdict: 'ok' })).toBe(false);
+    expect(fixable({ ...g, verdict: 'unsure' })).toBe(false);
+  });
+  it('"it is been" is not what "it\'s been" says', () => {
+    expect(sameWords('It is been three weeks.', "It's been three weeks.")).toBe(true);
+    expect(samePlain('It is been three weeks.', "It's been three weeks.")).toBe(false);
+    expect(samePlain("it's been three weeks", "It's been three weeks.")).toBe(true);
+    expect(samePlain("It's been three weeks.", 'It has been three weeks.')).toBe(true);
+  });
+  it('is not asked for after keys hit at random', () => {
+    const s = { model: 'I forgot to set the alarm.', also: [] };
+    expect(fixable(gradeLocally(s, 'asdf qwer zxcv'))).toBe(false);
+  });
+});
 
 describe('an answer of the AI on the screen', () => {
   // what a learner really got on 2026-12-24: stars in the sentence, and a missing "to" called a missing idea

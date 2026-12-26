@@ -1,6 +1,7 @@
 // Turning a grade into what the learner reads: every correction with its own reason, and the taught structure found again
 // inside a sentence. Tested in explain.test.ts.
-import type { Grade, Mistake, Seg } from './types';
+import { bare } from './grade';
+import type { Grade, Mistake, Seg, Topic } from './types';
 
 const words = (s: string): string[] => s.toLowerCase().replace(/[’‘]/g, "'").match(/[a-z0-9']+/g) ?? [];
 /** The English in an explanation: what stands between stars. */
@@ -43,6 +44,57 @@ export function points(g: Pick<Grade, 'segs' | 'mistakes' | 'paired'>): { points
 export function headOf(g: Pick<Grade, 'head' | 'segs' | 'mistakes' | 'paired'>): string {
   const n = points(g).points.length;
   return n && /^(Đúng ý|Chưa đúng ý), sai \d+ chỗ$/.test(g.head) ? g.head.replace(/\d+/, String(n)) : g.head;
+}
+
+/** A place to put right, told without what belongs there. */
+export interface Spot {
+  /** The learner's words; '' = a word is missing here. */
+  wrong: string;
+  /** The word before it, to say where a missing one goes; '' = the sentence begins with it. */
+  after: string;
+  /** The same words stand elsewhere in the sentence too: `after` says which are meant. */
+  twice?: boolean;
+  /** What kind of mistake it is; not there while the AI has not said yet. */
+  topic?: Topic;
+}
+export function spots(g: Pick<Grade, 'segs' | 'mistakes' | 'paired'>): Spot[] {
+  const list = points(g).points;
+  const typed = ` ${g.segs.flatMap((s) => words('same' in s ? s.same : s.wrong)).join(' ')} `;
+  let n = 0;
+  let before = '';
+  return g.segs.flatMap((s): Spot[] => {
+    const after = (before.split(' ').pop() ?? '').replace(/^["“(]+|[.,!?;:"”)]+$/g, '');
+    before = ('same' in s ? s.same : s.wrong) || before;
+    if ('same' in s) return [];
+    const p = list[n++];
+    const twice = !!p.wrong && !!after && typed.split(` ${words(p.wrong).join(' ')} `).length > 2;
+    return [{ wrong: p.wrong, after, topic: p.reasons[0]?.topic, ...(twice ? { twice } : {}) }];
+  });
+}
+
+const FIX_MOST = 3;
+/** How much of what was typed can stay as it is, in words. */
+export function kept(g: Pick<Grade, 'segs'>): { kept: number; all: number } {
+  const count = (t: string) => t.split(/\s+/).filter(Boolean).length;
+  return g.segs.reduce((n, s) => ('same' in s ? { kept: n.kept + count(s.same), all: n.all + count(s.same) } : { ...n, all: n.all + count(s.wrong) }), { kept: 0, all: 0 });
+}
+/** Where the first of the places is in what was typed: behind the wrong word, or where the missing one goes. */
+export function caretOf(typed: string, segs: readonly Seg[]): number {
+  const upTo = segs.slice(0, segs.findIndex((s) => 'wrong' in s) + 1).flatMap((s) => ('same' in s ? s.same : s.wrong).split(/\s+/).filter(Boolean));
+  if (!upTo.length) return 0;
+  // what is right is written there as in the correction ("I'm" for "I am"): the word itself is looked for, nearest to its place
+  const all = [...typed.matchAll(/\S+/g)];
+  const n = upTo.length - 1;
+  const off = (k: number) => (bare(all[k][0]) === bare(upTo[n]) ? Math.abs(k - n) : Infinity);
+  const best = all.reduce((a, _, k) => (off(k) < off(a) ? k : a), Math.min(n, all.length - 1));
+  return all[best].index + all[best][0].replace(/[.,!?;:"”)]+$/, '').length;
+}
+/** Whether the learner can put it right alone: a few places in a sentence that stands. One that is mostly wrong needs the answer. */
+export function fixable(g: Grade): boolean {
+  // neighbours are one place: the AI may tell them apart only at the end of its answer
+  const n = g.segs.filter((s, i) => 'wrong' in s && !(i && 'wrong' in g.segs[i - 1])).length;
+  const k = kept(g);
+  return g.verdict === 'bad' && n > 0 && n <= FIX_MOST && k.kept * 2 >= k.all;
 }
 
 /** Forms of the small words a structure is made of. */

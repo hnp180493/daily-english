@@ -18,7 +18,7 @@ const FANPAGE = 'https://www.facebook.com/profile.php?id=100063987783234';
 export function Shell({ here, children }: { here: string; children: ReactNode }) {
   const p = progress.use();
   // back from translating: what was graded last is written down before any page counts
-  useEffect(settleOpen, []);
+  useEffect(() => settleOpen(), []);
   const due = cardsToItems(dueIds(p, useDay()), p).length;
   const count = (to: string) => (to === 'on-tap' && due > 0 ? <><b className="due" aria-hidden="true">{due > 99 ? '99+' : due}</b><span className="sr">, {due} câu tới lúc ôn</span></> : null);
   const cur = (to: string) => (here === to ? 'page' as const : undefined);

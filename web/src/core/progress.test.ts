@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FRAMES, PASSAGES } from '../content';
 import { parseListeningLeft } from './listening';
-import { cardsToItems, currentPassage, dayPlan, drillOf, find, habitRound, lesson, levelLessons, sentenceIds, session, startLesson, startSession } from './plan';
+import { cardsToItems, currentPassage, dayPlan, drillOf, find, habitRound, lesson, levelLessons, sentenceIds, session, startLesson, settleOpen, startSession } from './plan';
 import { addDays, cleanProgress, dueIds, emptyProgress, habits, record, thinking, usableFrames, type Outcome, progress, type Progress } from './progress';
 
 const D = '2026-12-24';
@@ -175,6 +175,17 @@ describe('where the learner stands in a passage', () => {
     expect(progress.get().seen[ids[1]].ok).toBe(false);
     startLesson(x, true);
     expect(session.get()!.items).toEqual(ids);
+    // graded, but the learner may still put it right alone: it waits, and counts once another session begins
+    const s = session.get()!;
+    session.set({ ...s, text: 'half', log: s.items.map((_, i) => (i ? null : { ok: false, hint: false, misses: 1 })), open: { verdict: 'bad', head: '', segs: [{ same: 'a' }], mistakes: [] } });
+    progress.set(emptyProgress());
+    settleOpen();
+    expect([session.get()!.i, session.get()!.text]).toEqual([0, 'half']);
+    startLesson(x);
+    expect([session.get()!.i, session.get()!.text]).toEqual([0, 'half']);
+    startSession('Khác', '#/', sentenceIds(y));
+    expect(progress.get().seen[ids[0]].ok).toBe(false);
+    expect(session.get()!.open).toBeUndefined();
     progress.set(emptyProgress());
     session.set(null);
   });

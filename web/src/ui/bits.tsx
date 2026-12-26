@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { mark, points } from '../core/explain';
-import { diffWords } from '../core/grade';
+import { mark, points, spots } from '../core/explain';
+import { countText, diffWords } from '../core/grade';
 import type { Said as SaidOf } from '../core/progress';
 import { TOPICS, type Frame, type Grade, type Seg } from '../core/types';
 import { Icon } from './Icon';
@@ -45,6 +45,25 @@ export function Points({ grade, live }: { grade: Grade; live?: boolean }) {
       ))}
       {rest.map((m, i) => <li key={`r${i}`}><p className="swap"><span className="kind">{TOPICS[m.topic].kind}</span></p><p className="why"><Stars text={m.why} /></p></li>)}
     </ul>
+  );
+}
+
+/** Where a sentence is wrong and what kind of mistake it is, not what belongs there: the learner finds that alone. */
+export function Spots({ grade, live, atLeast, id }: { grade: Grade; live: boolean; atLeast: boolean; id: string }) {
+  const list = spots(grade);
+  return (
+    <div className="spots" id={id}>
+      <h2>{live ? 'Có chỗ cần sửa' : atLeast ? `Có ít nhất ${list.length} chỗ sai` : countText(list.length)}, bạn thử tự sửa nha</h2>
+      <ul>
+        {list.map((s, i) => (
+          <li key={i}>
+            {s.wrong && <b lang="en">{s.wrong}</b>}
+            {(!s.wrong || s.twice) && <span>{s.wrong ? 'sau ' : s.after ? 'thiếu chữ sau ' : 'thiếu chữ đầu câu'}{s.after && <b lang="en">{s.after}</b>}</span>}
+            {s.topic && <small>{TOPICS[s.topic].label}</small>}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

@@ -2,13 +2,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useAiStatus } from '../core/ai';
 import { gradeWithAi } from '../core/aiGrade';
-import { headOf } from '../core/explain';
-import { gradeLocally, rightText, sameWords } from '../core/grade';
+import { caretOf, fixable, headOf, kept as keptOf, spots } from '../core/explain';
+import { diffWords, gradeLocally, rightText, samePlain, sameWords } from '../core/grade';
 import { find, leave, lesson, session, type Entry, type Found, type Session } from '../core/plan';
 import { dayOf, daysBetween, progress } from '../core/progress';
 import { hush, say } from '../core/say';
 import { TOPICS, type Grade, type Passage } from '../core/types';
-import { Label, Marked, Points, Said, Sample, Stars, Thinking } from '../ui/bits';
+import { Label, Marked, Points, Said, Sample, Spots, Stars, Thinking } from '../ui/bits';
 import { Icon, type IconName } from '../ui/Icon';
 import { useKeys, type KeyName } from '../ui/keys';
 import { KeysHelp } from '../ui/KeysHelp';
@@ -22,8 +22,8 @@ export default function SessionPage() {
     if (!s) window.location.replace('#/'); // no entry in the history: Back must not lead here again
   }, [s]);
   useEffect(() => hush, []);
-  // came back to a sentence that was already graded: it is done
-  const [graded] = useState(() => (s && s.i < s.items.length && s.log[s.i] ? s.i : -1));
+  // came back to a sentence that was already graded: it is done, unless its answer was not shown yet
+  const [graded] = useState(() => (s && s.i < s.items.length && s.log[s.i] && !s.open ? s.i : -1));
   const [came] = useState(() => s?.items.join());
   const stale = !!s && s.i === graded && s.items.join() === came;
   useEffect(() => {
@@ -47,27 +47,43 @@ const SHOWN: Partial<Record<KeyName, string>> = { listen: 'Ctrl Space', skip: 'C
 /** Their sentence put right, kept with it. Nothing for what was no try at a translation. */
 const fixOf = (g: Grade): string | undefined => (g.verdict === 'bad' && g.segs.some((x) => 'same' in x) ? rightText(g.segs) : undefined);
 
-type Step = 'ask' | 'checking' | 'done' | 'skipped';
+/** 'fix' = wrong the first time: the learner is told where and what kind, and has one go before the answer is shown. */
+type Step = 'ask' | 'fix' | 'checking' | 'done' | 'skipped';
+/** The app's own grade that is not sure of the whole sentence: what it put there need not be right. */
+const unsure = (g: Grade): boolean => (g as Grade & { sure?: boolean }).sure === false;
 
 function One({ s, f }: { s: Session; f: Found }) {
   const q = f.sentence;
   const ai = useAiStatus().configured;
-  const [step, setStep] = useState<Step>('ask');
+  const [step, setStep] = useState<Step>(s.open ? 'fix' : 'ask');
   const [text, setText] = useState(s.text);
   const [hints, setHints] = useState(s.hints ?? 0);
   const [all, setAll] = useState(false);
   const [note, setNote] = useState('');
-  const [grade, setGrade] = useState<Grade | null>(null);
-  /** The verdict is on the screen, the AI is still writing its reasons. */
-  const [live, setLive] = useState(false);
+  /** The first grade, once the learner was asked to put it right alone; `last` is then the grade of that second try. */
+  const [first, setFirst] = useState<Grade | null>(s.open ?? null);
+  const [last, setLast] = useState<{ grade: Grade; no: number } | null>(null);
+  const grade = last?.grade ?? first;
+  /** The sentence `grade` is about: the box may have changed since. */
+  const [said, setSaid] = useState((s.open && s.log[s.i]?.said) ?? '');
+  /** The verdict is on the screen, the AI is still writing its reasons: the numbers of those checks. */
+  const [writing, setWriting] = useState<readonly number[]>([]);
+  const checks = useRef(0);
+  const live = last ? writing.includes(last.no) : writing.length > 0;
   const entry = s.log[s.i];
   const redo = !!entry;
   const [again, setAgain] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const shown = useRef(0);
+  const caret0 = useRef(s.text.length);
   const think = useRef<number | undefined>(undefined);
-  const asking = useRef<AbortController | null>(null);
+  /** Two at most: the first try's reasons may still be coming while the second is graded. */
+  const asking = useRef<AbortController[]>([]);
+  const stop = () => {
+    asking.current.forEach((c) => c.abort());
+    asking.current = [];
+  };
   const lastOne = s.i === s.items.length - 1;
   const nextLabel = lastOne ? 'Xem kết quả' : 'Câu tiếp';
 
@@ -83,43 +99,84 @@ function One({ s, f }: { s: Session; f: Found }) {
     moved();
     window.scrollTo(0, 0);
     if (step === 'ask') {
-      asking.current?.abort(); // pressed Dịch lại while the reasons were still coming
+      stop(); // pressed Dịch lại while the reasons were still coming
       shown.current = performance.now();
       const a = box.current;
       a?.focus();
       a?.setSelectionRange(a.value.length, a.value.length);
+    } else if (step === 'fix') {
+      // the caret waits behind the first place to put right
+      box.current?.focus();
+      box.current?.setSelectionRange(caret0.current, caret0.current);
     } else if (step !== 'checking') (page.current?.querySelector<HTMLElement>('.dock .go') ?? page.current?.querySelector<HTMLElement>('#verdict'))?.focus({ preventScroll: true });
   }, [step]);
-  useEffect(() => () => asking.current?.abort(), []);
+  // the learner reads the places while the text under them moves down
+  useLayoutEffect(() => {
+    if (step === 'fix') caret();
+  }, [step, first, note, caret]);
+  // kept with the session: whoever leaves in the middle comes back to it
+  useEffect(() => {
+    const x = session.get();
+    const open = first && (step === 'fix' || step === 'checking') ? first : undefined;
+    if (x?.log[x.i] && x.items[x.i] === f.id && x.open !== open) session.set({ ...x, open });
+  }, [step, first, f.id]);
+  useEffect(() => stop, []);
 
   async function check() {
-    if (step !== 'ask') return;
+    if (step !== 'ask' && step !== 'fix') return;
     const typed = text.trim().replace(/\s+/g, ' ');
     if (!/[a-z0-9]/i.test(typed)) {
       box.current?.focus();
-      setNote(hints < 2 ? 'Bạn chưa gõ gì. Chưa biết thì bấm Gợi ý.' : 'Bạn chưa gõ gì.');
+      setNote(first ? 'Bạn chưa gõ gì. Chưa biết thì bấm Xem đáp án.' : hints < 2 ? 'Bạn chưa gõ gì. Chưa biết thì bấm Gợi ý.' : 'Bạn chưa gõ gì.');
       return;
     }
+    // what the first grade put there, when it is known to be right: written the same, it needs no AI
+    const known = first && !unsure(first) ? rightText(first.segs) : '';
     const local = gradeLocally(q, typed);
-    let g: Grade = local;
+    let g: Grade = known && !local.sure && samePlain(typed, known) ? { verdict: 'ok', head: 'Đúng', segs: [{ same: typed }], mistakes: [] } : local;
+    if (first && g.verdict !== 'ok' && sameWords(typed, said)) {
+      box.current?.focus();
+      setNote('Câu vẫn như cũ. Bạn sửa rồi kiểm tra lại nha.');
+      return;
+    }
+    const own = !!first;
+    /** The grade that counts. */
+    const once = !again && !own;
+    const no = ++checks.current;
     let told = false;
+    let fix = false;
     const show = (x: Grade) => {
-      if (!told && x.verdict !== 'unsure') settle(x.verdict === 'ok', typed, x);
+      if (!told) {
+        if (x.verdict !== 'unsure') settle(x.verdict === 'ok', typed, x);
+        fix = once && fixable(x);
+        if (fix) {
+          setText(typed);
+          caret0.current = caretOf(typed, x.segs);
+        }
+      } else if (x.verdict !== 'bad') fix = false; // the AI took it back
       told = true;
-      setGrade(x);
-      setStep('done');
+      // the second try is being graded, or is: only what was wrong in the first one is still filled in
+      if (no !== checks.current) {
+        if (x.verdict !== 'ok') return void (x.verdict === 'bad' && setFirst(x));
+        stop(); // the first one was right after all
+      }
+      setSaid(typed);
+      setLast(fix ? null : { grade: x, no });
+      if (!own) setFirst(fix ? x : null);
+      setStep((was) => (fix && was !== 'done' ? 'fix' : 'done'));
     };
-    if (!local.sure && ai) {
+    if (g === local && !local.sure && ai) {
       setStep('checking');
-      const c = (asking.current = new AbortController());
+      const c = new AbortController();
+      asking.current.push(c);
       try {
         g = await gradeWithAi(f, typed, c.signal, (part) => {
           if (c.signal.aborted) return;
-          setLive(true);
+          setWriting((w) => (w.includes(no) ? w : [...w, no]));
           show(part);
           // kept as they come: the learner may go on before the last one
           const e = session.get()?.log[s.i];
-          if (!again && e && !e.ok && part.mistakes.length > (e.topics?.length ?? 0)) put({ ...e, topics: part.mistakes.map((m) => m.topic) });
+          if (once && e && !e.ok && part.mistakes.length > (e.topics?.length ?? 0)) put({ ...e, topics: part.mistakes.map((m) => m.topic) });
         });
       } catch (e) {
         if (c.signal.aborted) return;
@@ -127,18 +184,23 @@ function One({ s, f }: { s: Session; f: Found }) {
       }
       if (c.signal.aborted) return;
     }
+    // nobody could tell: their second try is compared with their own sentence put right, not with another one
+    if (known && g.verdict === 'unsure') g = { ...g, segs: diffWords(typed, known) };
     const early = told;
     show(g);
-    setLive(false);
+    setWriting((w) => w.filter((x) => x !== no));
     // what kind of mistakes these were is only known at the end
     const now = session.get()?.log[s.i];
-    if (early && !again && now && !now.ok) put(g.verdict === 'ok' ? { ...now, ok: true, misses: 0, topics: undefined, fixed: undefined } : { ...now, topics: g.mistakes.map((m) => m.topic), fixed: fixOf(g) });
+    if (early && once && now && !now.ok) put(g.verdict === 'ok' ? { ...now, ok: true, misses: 0, topics: undefined, fixed: undefined, self: undefined } : { ...now, topics: g.mistakes.map((m) => m.topic), fixed: fixOf(g) });
+    // the AI took back what it said of the second try
+    else if (early && own && now && !now.ok && g.verdict === 'ok') put({ ...now, misses: now.misses - 1, self: true });
   }
   /** The first grade is the one that counts; later tries only add misses. */
   function settle(ok: boolean, said: string, g: Grade) {
     const now = session.get()!.log[s.i];
     if (!now) put({ ok, hint: hints > 0, misses: ok ? 0 : 1, ...(think.current !== undefined && hints === 0 ? { think: think.current } : {}), topics: ok ? undefined : g.mistakes.map((m) => m.topic), said, fixed: fixOf(g) });
     else if (!ok) put({ ...now, misses: now.misses + 1 });
+    else if (first) put({ ...now, self: true });
   }
   function skip() {
     if (redo) return next();
@@ -146,7 +208,8 @@ function One({ s, f }: { s: Session; f: Found }) {
     setStep('skipped');
   }
   function tryAgain() {
-    setLive(false);
+    setWriting([]);
+    setFirst(null);
     setAgain(true);
     setText('');
     setHints(0);
@@ -157,6 +220,7 @@ function One({ s, f }: { s: Session; f: Found }) {
   /** Nobody could tell: the learner compared and decides. */
   function judge(ok: boolean, fixed?: string) {
     if (!entry) put({ ok, hint: hints > 0, misses: ok ? 0 : 1, ...(ok ? { mine: true } : {}), said: text.trim().replace(/\s+/g, ' '), fixed });
+    else if (ok && first) put({ ...entry, self: true });
     next();
   }
   const type = (v: string) => {
@@ -186,7 +250,7 @@ function One({ s, f }: { s: Session; f: Found }) {
     </div>
   );
 
-  if (step === 'ask' || step === 'checking') {
+  if (step === 'ask' || step === 'fix' || step === 'checking') {
     const before = f.passage && f.index > 0 ? f.passage.sentences[f.index - 1].vi : '';
     const hintList = q.hints.filter(Boolean);
     const busy = step === 'checking';
@@ -195,8 +259,10 @@ function One({ s, f }: { s: Session; f: Found }) {
             {all && f.passage
               ? <p className="para">{f.passage.sentences.map((x, k) => <span key={k}>{k === f.index ? <b>{x.vi}</b> : x.vi} </span>)}</p>
               : <><p className={f.short ? 'before' : 'before narrow-only'}>{f.short ? 'Câu ngắn, gõ nhanh' : before}</p><h1 className="say">{q.vi}</h1></>}
+            <p className="sr" role="status">{step === 'fix' && first && spots(first).map((x) => x.wrong || (x.after ? `thiếu chữ sau ${x.after}` : 'thiếu chữ đầu câu')).join(', ')}</p>
+            {first && <Spots grade={first} live={live} atLeast={unsure(first)} id="spots" />}
             <textarea ref={box} className="ans" rows={1} lang="en" spellCheck={false} autoCapitalize="sentences" autoComplete="off" autoCorrect="off" enterKeyHint="done" maxLength={400}
-              aria-label="Bản dịch tiếng Anh" placeholder={again ? 'Dịch lại, không nhìn câu sửa' : 'Dịch sang tiếng Anh'} value={text} readOnly={busy}
+              aria-label="Bản dịch tiếng Anh" aria-describedby={first ? 'spots' : undefined} placeholder={again ? 'Dịch lại, không nhìn câu sửa' : 'Dịch sang tiếng Anh'} value={text} readOnly={busy}
               onChange={(e) => type(e.target.value)} onSelect={caret}
               onKeyDown={(e) => {
                 if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
@@ -205,13 +271,15 @@ function One({ s, f }: { s: Session; f: Found }) {
               }} />
             <p className="note" role="status">{busy ? <Thinking line="AI đang đọc câu của bạn" late="Lâu hơn thường lệ, bạn chờ chút nha" /> : note}</p>
             {!busy && <div className="links">
-              {hints < hintList.length && <button type="button" data-key="hint" onClick={() => { session.set({ ...session.get()!, hints: hints + 1 }); setHints(hints + 1); setNote(''); }}><Icon name="hint" size={18} />{hints ? 'Gợi ý thêm' : 'Gợi ý'}<kbd aria-hidden="true">Ctrl /</kbd></button>}
+              {!first && hints < hintList.length && <button type="button" data-key="hint" onClick={() => { session.set({ ...session.get()!, hints: hints + 1 }); setHints(hints + 1); setNote(''); }}><Icon name="hint" size={18} />{hints ? 'Gợi ý thêm' : 'Gợi ý'}<kbd aria-hidden="true">Ctrl /</kbd></button>}
               {f.passage && <button type="button" className="narrow-only" onClick={() => setAll(!all)}>{all ? 'Thu gọn đoạn văn' : 'Xem cả đoạn'}</button>}
             </div>}
             {hints > 0 && <div className="hint">{hintList.slice(0, hints).map((h) => <p key={h}><Stars text={h} /></p>)}</div>}
       </>,
       <>
-        <button type="button" className="key" data-key="skip" onClick={(e) => !tooSoon(e.detail) && (asking.current?.abort(), skip())}>Bỏ qua<kbd aria-hidden="true">Ctrl ]</kbd></button>
+        {first
+          ? <button type="button" className="key" data-key="skip" onClick={(e) => !tooSoon(e.detail) && (busy && asking.current.pop()?.abort(), setStep('done'))}>Xem đáp án<kbd aria-hidden="true">Ctrl ]</kbd></button>
+          : <button type="button" className="key" data-key="skip" onClick={(e) => !tooSoon(e.detail) && (stop(), skip())}>Bỏ qua<kbd aria-hidden="true">Ctrl ]</kbd></button>}
         <button type="button" className="go" data-key="go" aria-disabled={busy} onClick={(e) => !busy && !tooSoon(e.detail) && void check()}><Label busy={busy}>Kiểm tra</Label></button>
       </>,
     );
@@ -221,18 +289,18 @@ function One({ s, f }: { s: Session; f: Found }) {
   const key = (l: string, f2: () => void, name: KeyName, icon?: IconName) => <button type="button" className="key" data-key={name} onClick={(e) => !tooSoon(e.detail) && f2()}>{icon && <Icon name={icon} />}{l}<kbd aria-hidden="true">{SHOWN[name]}</kbd></button>;
   const listen = (t: string) => key('Nghe', () => speak(t), 'listen', 'say');
   // right the first times it is asked for again, then the way on
-  const redoOrNext = (entry?.misses ?? 0) > 1 ? <>{key('Dịch lại', tryAgain, 'again')}{goBtn(nextLabel, next, 'skip')}</> : <>{key(nextLabel, next, 'skip')}{goBtn('Dịch lại', tryAgain, 'again', 'again')}</>;
+  const redoOrNext = (entry?.misses ?? 0) > (first ? 2 : 1) ? <>{key('Dịch lại', tryAgain, 'again')}{goBtn(nextLabel, next, 'skip')}</> : <>{key(nextLabel, next, 'skip')}{goBtn('Dịch lại', tryAgain, 'again', 'again')}</>;
   const head = (t: string, sub = '', c: 'ok' | 'bad' | '' = '') => (
     <h2 className={`verdict ${c}`} id="verdict" tabIndex={-1}>{c && <i aria-hidden="true"><Icon name={c === 'ok' ? 'done' : 'fix'} size={22} /></i>}<span>{t}{sub && <small>{sub}</small>}</span></h2>
   );
-  const typed = text.trim();
-  const secs = entry?.think !== undefined && f.short && !again ? Math.max(1, Math.round(entry.think / 1000)) : 0;
+  const typed = said;
+  const secs = entry?.think !== undefined && f.short && !again && !first ? Math.max(1, Math.round(entry.think / 1000)) : 0;
   const fixed = grade ? rightText(grade.segs) : '';
   const sample = <Sample label="Câu mẫu" sentence={sameWords(fixed, q.model) ? undefined : q.model} frame={f.frame} note />;
   // keys hit at random, the Vietnamese copied: there is nothing to go through, and nothing to insist on
   const notATry = grade?.verdict === 'bad' && !live && !grade.mistakes.length && gradeLocally(q, typed).sure;
   const count = (t: string) => t.split(/\s+/).filter(Boolean).length;
-  const kept = grade?.segs.reduce((n, x) => n + ('same' in x ? count(x.same) : 0), 0) ?? 0;
+  const kept = grade ? keptOf(grade).kept : 0;
   let mid;
   let dock;
   if (step === 'skipped' || !grade) {
@@ -242,8 +310,9 @@ function One({ s, f }: { s: Session; f: Found }) {
     const same = sameWords(typed, q.model);
     mid = (
       <>
-        {head(again ? 'Lần này đúng rồi' : 'Đúng', secs && secs <= 60 ? `Bạn bắt đầu gõ sau ${secs} giây.` : same ? '' : 'Viết khác câu mẫu vẫn đúng.', 'ok')}
+        {head(again ? 'Lần này đúng rồi' : first ? 'Bạn tự sửa được rồi' : 'Đúng', secs && secs <= 60 ? `Bạn bắt đầu gõ sau ${secs} giây.` : same ? '' : 'Viết khác câu mẫu vẫn đúng.', 'ok')}
         <p className="fix" lang="en">{typed}</p>
+        {first && (writing.length > 0 || first.mistakes.length > 0) && sameWords(typed, rightText(first.segs)) && <Points grade={first} live={writing.length > 0} />}
         <Sample label="Cách nói khác" sentence={same ? undefined : q.model} frame={f.frame} />
       </>
     );
@@ -265,7 +334,7 @@ function One({ s, f }: { s: Session; f: Found }) {
   } else {
     const near = kept >= 0.7 * count(typed);
     // nobody knows that it is wrong: another wording than the sample's is not struck out
-    mid = <>{head(grade.head, grade.sub)}{near ? <Marked segs={grade.segs} /> : <p className="fix" lang="en">{typed}</p>}<Sample label="Câu mẫu" sentence={q.model} frame={f.frame} note /><div className="links"><button type="button" data-key="listen" onClick={() => speak(q.model)}><Icon name="say" size={18} />Nghe câu mẫu<kbd aria-hidden="true">Ctrl Space</kbd></button></div></>;
+    mid = <>{head(grade.head, grade.sub)}{near ? <Marked segs={grade.segs} /> : <p className="fix" lang="en">{typed}</p>}{first && last && first.mistakes.length > 0 && <Points grade={first} />}<Sample label="Câu mẫu" sentence={q.model} frame={f.frame} note /><div className="links"><button type="button" data-key="listen" onClick={() => speak(q.model)}><Icon name="say" size={18} />Nghe câu mẫu<kbd aria-hidden="true">Ctrl Space</kbd></button></div></>;
     dock = <>{key('Mình dịch đúng', () => judge(true), 'right')}{key('Mình dịch sai', () => judge(false, near ? fixed : undefined), 'wrong')}</>;
   }
   return screen(<><h1 className="asked">{q.vi}</h1>{mid}</>, dock);
@@ -287,7 +356,7 @@ function End({ s }: { s: Session }) {
     const f = find(id);
     if (!e || !f || (e.ok && !e.hint && !e.mine)) return [];
     const topics = [...new Set(e.topics)].map((t) => TOPICS[t].label).join(', ');
-    return [{ id, e, vi: f.sentence.vi, why: e.skipped ? 'Bỏ qua' : e.mine ? 'Bạn tự tính là đúng' : e.ok ? 'Đúng, có dùng gợi ý' : topics ? `Sai, cần nhớ: ${topics}` : 'Sai' }];
+    return [{ id, e, vi: f.sentence.vi, why: e.skipped ? 'Bỏ qua' : e.mine ? 'Bạn tự tính là đúng' : e.ok ? 'Đúng, có dùng gợi ý' : `${e.self ? 'Sai, rồi tự sửa được' : 'Sai'}${topics ? `${e.self ? '. Cần' : ', cần'} nhớ: ${topics}` : ''}` }];
   });
   // when the first of these comes back: a sentence as itself, a short one through its structure
   const dues = rows.flatMap((r) => p.cards[r.id.startsWith('f:') ? r.id.split(':').slice(0, 2).join(':') : r.id]?.due ?? []).filter((d) => d > day).sort();
@@ -320,6 +389,7 @@ function keepCaretSeen(a: HTMLTextAreaElement | null): void {
     a.style.height = 'auto';
     a.style.height = `${a.scrollHeight}px`;
   }
+  const note = document.querySelector('.note:not(:empty)');
   const m = document.createElement('div');
   m.className = 'ans';
   m.style.cssText = `position:absolute;visibility:hidden;white-space:pre-wrap;overflow-wrap:break-word;margin:0;width:${a.clientWidth}px`;
@@ -327,7 +397,7 @@ function keepCaretSeen(a: HTMLTextAreaElement | null): void {
   a.after(m);
   const h = m.getBoundingClientRect().height;
   m.remove();
-  const over = a.getBoundingClientRect().top + h + 10 - dock.getBoundingClientRect().top;
+  const over = Math.max(a.getBoundingClientRect().top + h, note?.getBoundingClientRect().bottom ?? 0) + 10 - dock.getBoundingClientRect().top;
   if (over > 0) window.scrollBy(0, over);
 }
 

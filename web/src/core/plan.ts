@@ -3,7 +3,7 @@ import { FRAME_BY_ID, PASSAGES } from '../content';
 import { ownTexts } from './ownText';
 import { dayOf, dueIds, progress, record, type Day, type Progress, type Said } from './progress';
 import { isObject, stored } from './store';
-import type { Frame, Level, Passage, Sentence, Topic } from './types';
+import type { Frame, Grade, Level, Passage, Sentence, Topic } from './types';
 
 export interface Found {
   id: string;
@@ -143,6 +143,8 @@ export interface Entry extends Said {
   misses: number;
   skipped?: boolean;
   mine?: boolean;
+  /** Wrong at first, then put right by the learner before the answer was shown. */
+  self?: boolean;
   think?: number;
   topics?: Topic[];
   /** When it was graded: it counts for that day, whenever the learner goes on. */
@@ -159,6 +161,8 @@ export interface Session {
   text: string;
   /** How many hints of the sentence on screen are open. */
   hints?: number;
+  /** The first grade of the sentence on screen while the learner may still put it right alone: the answer was not shown yet. */
+  open?: Grade;
   /** When it began. */
   at?: number;
 }
@@ -167,7 +171,9 @@ export const session = stored<Session | null>('session', (raw) => {
   const items = raw.items.filter((x): x is string => typeof x === 'string');
   const i = Number(raw.i);
   if (!items.length || items.length !== raw.items.length || !(i >= 0 && i <= items.length) || items.some((id) => !find(id))) return null;
-  return { title: String(raw.title ?? ''), back: String(raw.back ?? '#/'), items, i, log: items.map((_, k) => (isObject((raw.log as unknown[])[k]) ? ((raw.log as unknown[])[k] as Entry) : null)), text: typeof raw.text === 'string' ? raw.text : '', hints: Number(raw.hints) || 0, at: Number(raw.at) || 0 };
+  const log = items.map((_, k) => (isObject((raw.log as unknown[])[k]) ? ((raw.log as unknown[])[k] as Entry) : null));
+  const open = log[i] && isObject(raw.open) && Array.isArray(raw.open.segs) && Array.isArray(raw.open.mistakes) ? (raw.open as unknown as Grade) : undefined;
+  return { title: String(raw.title ?? ''), back: String(raw.back ?? '#/'), items, i, log, open, text: typeof raw.text === 'string' ? raw.text : '', hints: Number(raw.hints) || 0, at: Number(raw.at) || 0 };
 });
 /** Writes what the sentence on screen ended as and goes to the next one. */
 export function leave(s: Session): void {
@@ -175,24 +181,27 @@ export function leave(s: Session): void {
   const f = find(s.items[s.i]);
   const at = e?.at ?? Date.now();
   if (e && f) progress.set(record(progress.get(), { id: f.id, ok: e.ok, hint: e.hint, mine: e.mine, think: e.think, topics: e.topics, said: e.said, fixed: e.fixed, frame: f.sentence.frame }, dayOf(at), at));
-  session.set({ ...s, i: s.i + 1, text: '', hints: 0 });
+  session.set({ ...s, i: s.i + 1, text: '', hints: 0, open: undefined });
 }
-/** A session left right after a sentence was graded: that grade counts, the learner saw the answer. */
-export function settleOpen(): void {
-  const open = session.get();
-  if (open?.log[open.i]) leave(open);
+/**
+ * A session left right after a sentence was graded: that grade counts, the learner saw the answer. One they may still put right
+ * alone waits for them, unless this session `ends`.
+ */
+export function settleOpen(ends = false): void {
+  const s = session.get();
+  if (s?.log[s.i] && (ends || !s.open)) leave(s);
 }
 /** A session somebody only looked into: nothing typed, nothing graded. */
 export const untouched = (s: Session): boolean => s.i === 0 && !s.log[0] && !s.hints && !s.text.trim();
 export function startSession(title: string, back: string, items: string[]): void {
-  settleOpen();
+  settleOpen(true);
   session.set({ title, back, items: [...new Set(items)], i: 0, log: items.map(() => null), text: '', at: Date.now() });
 }
 
 /** Opens a passage where the learner left it, with what was already typed; a finished one starts over. */
 export function startLesson(x: Passage, over = false): void {
-  settleOpen();
   const back = `#/bai/${x.id}`;
+  settleOpen(over || session.get()?.back !== back);
   const open = session.get();
   const { left } = lesson(x, progress.get());
   if (!over && left.length && open?.back === back && open.items.slice(open.i).join() === left.join()) return;
