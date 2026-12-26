@@ -38,7 +38,7 @@ export const LEVEL3 = [
       ['early {one|an} hour|soon {one|an} hour|{earlier|sooner} {an|one} hour', 'an hour early', 'trat-tu', 'Sớm một tiếng là *an hour early*.'], ['in case there {will be|is}', 'in case there was', 'qua-khu', 'Kể chuyện đã qua: *in case there was*.'], ['I {interviewed|went interview|went to interview|was interview}', 'I had an interview', 'dung-tu', 'Mình đi phỏng vấn là *have an interview*. *I interviewed* dễ hiểu là mình hỏi người ta.']),
     s('Người ta hỏi sao tui nghỉ chỗ cũ.', 'They asked why I left my last job.',
       ['They asked {me|} why I {left|quit|had left|had quit} my {last|old|previous} {job|company|workplace}.', 'They asked{,| me,|} "Why did you {leave|quit} your {last|old|previous} job?"'],
-      'Kể lại câu hỏi thì không đảo.', '*asked why I left*', '',
+      'Kể lại câu hỏi thì xếp như câu thường.', '*asked why I left*', '',
       ['why did I {leave|quit|left}', 'why I left', 'trat-tu', 'Kể lại câu hỏi thì xếp như câu thường: *why I left*.'], ['asked {to|with} me', 'asked me', 'gioi-tu', '*Ask* đi thẳng với người.'], ['I {rested|stopped|took off|was off}', 'I left', 'tung-chu', 'Nghỉ việc luôn là *leave* hay *quit* my job.']),
     s('Khổ nỗi tui nghỉ là vì cãi nhau với sếp.', 'The thing is, I quit because I had a fight with my boss.',
       ['The {thing|problem|trouble} is{,| that|} I {quit|left} because {I {had {a fight|an argument}|got into {a fight|an argument}|argued|fought|kept arguing} with my {old|} boss|my {old|} boss and I {had {a fight|an argument}|argued|fought}|of {a fight|an argument} with my {old|} boss}.'],

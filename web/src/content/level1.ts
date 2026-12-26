@@ -107,7 +107,7 @@ export const LEVEL1 = [
     s('“Ừ, chừng nào đi thì nói tui.”', '"Okay. Let me know when you\'re going."',
       ["{Okay|Sure|Yeah|Yes|All right|Sounds good}{.|,} {just|} {let me know|tell me} when you {are going|go|are going to go|are leaving}.", "{Okay|Sure|Yeah|Yes|All right|Sounds good}{.|,} when you {are going|go}{,|} {just|} {let me know|tell me}."],
       'Nói cho mình biết: *let me know*.', '*let me know when…*', 'let-me-know',
-      ['let me {to know|knowing|knew}', 'let me know', 'dang-tu', '*Let me know*: động từ trơn, không có *to*.'], ['when {will you go|are you going|do you go}', "when you're going", 'trat-tu', 'Trong câu kể thì không đảo: *when you\'re going*.'], ['when you will go', 'when you go', 'tuong-lai', 'Sau *when* chỉ tương lai thì dùng hiện tại: *when you go*.'])),
+      ['let me {to know|knowing|knew}', 'let me know', 'dang-tu', '*Let me know*: động từ trơn, không có *to*.'], ['when {will you go|are you going|do you go}', "when you're going", 'trat-tu', 'Trong câu kể thì xếp như câu thường: *when you\'re going*.'], ['when you will go', 'when you go', 'tuong-lai', 'Sau *when* chỉ tương lai thì dùng hiện tại: *when you go*.'])),
 
   passage('con-khong-an', 1, 'Con không chịu ăn',
     s('Dạo này con bé nhà tui không chịu ăn.', "My daughter won't eat these days.",
@@ -142,8 +142,8 @@ export const LEVEL1 = [
       ['I {am|was} cook|I cooking|I cooked', 'I was cooking', 'qua-khu', 'Đang làm dở lúc đó: *I was cooking*.'], ['phone {ring|ringed|rung|was ring}', 'phone rang', 'qua-khu', '*Ring* qua quá khứ là *rang*.']),
     s('Nghe tiếng mà không biết nó nằm đâu.', "I could hear it, but I didn't know where it was.",
       ["I {could hear|heard} it{,|} but {I|} {didn't know|had no idea|couldn't tell} where it was.", "I {could hear|heard} it {ringing|}{,|} but {I|} couldn't find it."],
-      'Nó ở đâu, nằm trong câu kể thì không đảo.', '*where it was*', '',
-      ['where was it|where is it', 'where it was', 'trat-tu', 'Nằm trong câu kể thì không đảo: *where it was*.'], ['where it {is|lie|lies|lay}', 'where it was', 'qua-khu', 'Kể chuyện đã qua: *where it was*.'], ['I listened {it|to it}|I listen', 'I heard', 'dung-tu', 'Tiếng lọt vô tai là *hear*. *Listen* là chú ý nghe.']),
+      'Nó ở đâu, nằm trong câu kể thì xếp như câu thường.', '*where it was*', '',
+      ['where was it|where is it', 'where it was', 'trat-tu', 'Nằm trong câu kể thì xếp như câu thường: *where it was*.'], ['where it {is|lie|lies|lay}', 'where it was', 'qua-khu', 'Kể chuyện đã qua: *where it was*.'], ['I listened {it|to it}|I listen', 'I heard', 'dung-tu', 'Tiếng lọt vô tai là *hear*. *Listen* là chú ý nghe.']),
     s('Tui kiếm khắp nhà luôn.', 'I looked all over the house.',
       ['I {looked|searched} {all over the house|everywhere|everywhere in the house|all around the house|all over the place} {for it|}.', 'I {looked|searched} for it {all over the house|everywhere|everywhere in the house|all around the house|all over the place}.', 'I searched the {whole|entire} house {for it|}.'],
       'Khắp nhà: *all over*.', 'kiếm: *look for*, khắp nhà: *all over the house*', '',
@@ -163,7 +163,7 @@ export const LEVEL1 = [
     s('Mà ai gọi cũng không biết, số lạ.', "I don't know who called. I didn't recognize the number.",
       ["{And|But|} I {don't know|still don't know|have no idea} who {called|it was|was calling}{.|,|;} {I didn't {recognize|know} the number|it was {an unknown|a strange|an unfamiliar} number|the number was {unknown|unfamiliar}}."],
       'Số lạ: số mình không nhận ra.', 'nhận ra: *recognize*', '',
-      ["who {did call|did called|call|calls|is call}", 'who called', 'cau-hoi', 'Ai gọi: *who called*, không cần *did*.'], ['number {is|was} strange|strange phone', 'a strange number', 'trat-tu', 'Số lạ: *a strange number*, hay nhất là *I didn\'t recognize the number*.'], ['who was it', 'who it was', 'trat-tu', 'Nằm trong câu kể thì không đảo: *who it was*.'])),
+      ["who {did call|did called|call|calls|is call}", 'who called', 'cau-hoi', 'Ai gọi: *who called*, không cần *did*.'], ['number {is|was} strange|strange phone', 'a strange number', 'trat-tu', 'Số lạ: *a strange number*, hay nhất là *I didn\'t recognize the number*.'], ['who was it', 'who it was', 'trat-tu', 'Nằm trong câu kể thì xếp như câu thường: *who it was*.'])),
 
   passage('hang-xom', 1, 'Hàng xóm mới',
     s('Kế nhà tui mới có hai vợ chồng dọn tới.', 'A couple just moved in next door.',
@@ -222,6 +222,6 @@ export const LEVEL1 = [
       ['could {paid|to pay|paying}', 'could pay', 'dang-tu', 'Sau *could* là động từ trơn.'], ['I can pay', 'I could pay', 'qua-khu', 'Kể chuyện tối qua: *could*.']),
     s('Về tới nhà vợ hỏi mua gì mà nhiều dữ.', 'When I got home, my wife asked why I bought so much.',
       ["When I {got|came|arrived} home{,|} my wife asked {me|} why {I had {bought|gotten}|I {bought|got}} so {much|much stuff|many things}.", "My wife asked {me|} why {I had {bought|gotten}|I {bought|got}} so {much|much stuff|many things} when I {got|came|arrived} home.", 'When I {got|came|arrived} home{,|} my wife asked{,| me,} "Why did you {buy|get} so {much|much stuff|many things}?"'],
-      'Kể lại câu hỏi thì không đảo.', 'về tới nhà: *get home*', '',
+      'Kể lại câu hỏi thì xếp như câu thường.', 'về tới nhà: *get home*', '',
       ['why did I {buy|bought|get}', 'why I bought', 'trat-tu', 'Kể lại câu hỏi thì xếp như câu thường: *why I bought*.'], ['{got|came|arrived} {to|at} {my|the|} {home|house}', 'got home', 'gioi-tu', 'Về tới nhà là *get home*, không có *to*.'], ['asked {to|with} me', 'asked me', 'gioi-tu', '*Ask* đi thẳng với người.'])),
 ];

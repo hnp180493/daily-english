@@ -74,13 +74,13 @@ export const FRAMES: readonly Frame[] = [
     ['Tụi mình đang ăn thì nó tới.', 'We were eating when he showed up.', 'We were {eating|having dinner|having lunch} when {he|she} {showed up|came|arrived|got here|got there|came over}.'],
     ['Mình gặp nó lúc đang đi chợ.', 'I ran into him while I was shopping.', 'I {ran|bumped} into {him|her} {while|when} I was {shopping|grocery shopping|at the market}.', 'I {ran|bumped} into {him|her} at the market.', 'I {met|saw|ran into|bumped into} {him|her} {while|when} I was {shopping|grocery shopping|at the market|going to the market}.'],
   ]),
-  f('should-have', 3, 'should have done', 'phải chi đã làm gì, lẽ ra nên làm gì', 'Tiếc chuyện đã rồi: *should have* + động từ cột ba.', [
+  f('should-have', 3, 'should have done', 'phải chi đã làm gì, lẽ ra nên làm gì', 'Chuyện lỡ rồi, giờ thấy tiếc: *should have* + động từ cột ba.', [
     ['Lẽ ra mình nên nói sớm hơn.', 'I should have said something sooner.', 'I should have {said something|told you|told him|told her|told them|spoken up|said it|said so} {sooner|earlier}.'],
     ['Phải chi mình mang áo khoác.', 'I should have brought a jacket.', 'I {should have|wish I had} {brought|worn|taken} {a|my} {jacket|coat}.'],
     ['Đáng lẽ bạn phải hỏi mình trước.', 'You should have asked me first.'],
     ['Lẽ ra tụi mình không nên tới trễ vậy.', "We shouldn't have come so late.", "We shouldn't have {come|arrived|gotten here|been|shown up} {so|this|that} late."],
   ]),
-  f('almost', 1, 'almost did', 'suýt nữa thì…', '*Almost* đứng ngay trước động từ, động từ để quá khứ. Không cần *was*.', [
+  f('almost', 1, 'almost did', 'suýt nữa thì…', '*Almost* đứng ngay trước động từ, động từ để quá khứ: *I almost fell*. Đừng thêm *was* vô trước.', [
     ['Mình suýt trễ xe.', 'I almost missed the bus.', 'I {almost|nearly} missed {the|my} {bus|train}.'],
     ['Nó suýt té.', 'He almost fell.', '{He|She} {almost|nearly} fell {down|over|}.'],
     ['Mình suýt khóc luôn.', 'I almost cried.', 'I {almost|nearly} {cried|started crying|burst into tears}.'],
@@ -117,7 +117,7 @@ export const FRAMES: readonly Frame[] = [
     ['Mình phải đợi bao lâu?', 'How long do I have to wait?', 'How long do {I|we} {have|need} to wait?'],
     ['Hôm qua nó phải ở lại làm trễ.', 'He had to work late yesterday.', '{He|She} had to {work|stay} late {yesterday|last night}.', 'Yesterday {he|she} had to work late.'],
   ]),
-  f('supposed-to', 2, 'be supposed to do', 'đáng lẽ, theo kế hoạch thì phải', 'Theo hẹn hay theo lệ thì phải vậy. *Was supposed to* thường là rốt cuộc không như vậy.', [
+  f('supposed-to', 2, 'be supposed to do', 'đáng lẽ, theo kế hoạch thì phải', 'Theo hẹn hay theo lệ thì phải vậy. *Was supposed to* là đáng lẽ phải vậy, mà thường là đã không vậy.', [
     ['Đáng lẽ nó phải tới lúc bảy giờ.', 'He was supposed to be here at seven.', '{He|She} was supposed to {be here|come|arrive|get here|show up} {at|by} seven.', "{He|She} {was supposed to {be here|come|arrive|get here}|should have {been here|come|arrived|gotten here}} at seven {o'clock|}."],
     ['Bữa nay mình phải gặp khách.', "I'm supposed to meet a client today.", 'I am supposed to {meet|see} {a client|a customer|some clients} today.', '{I am supposed to|I have to|I need to} {meet with|meet|see} {a client|a customer} today.'],
     ['Đáng lẽ hôm nay trời nắng.', 'It was supposed to be sunny today.', 'It {is|was} supposed to be sunny today.', 'Today {is|was} supposed to be sunny.'],
@@ -196,7 +196,7 @@ export const FRAMES: readonly Frame[] = [
     ['Mình không biết nó đi đâu rồi.', "I don't know where he went.", "I don't know where {he|she} {went|is|has gone}.", 'I have no idea where {he|she} {went|is}.'],
     ['Bạn biết cái này giá bao nhiêu không?', 'Do you know how much this is?', 'Do you know how much {this|it} {is|costs}?'],
   ]),
-  f('how-come', 2, 'how come …?', 'sao mà…, sao tự nhiên…', 'Nghĩa như *why* nhưng thân hơn, và phần sau xếp như câu thường, không đảo.', [
+  f('how-come', 2, 'how come …?', 'sao mà…, sao tự nhiên…', 'Nghĩa như *why* nhưng thân hơn. Phần sau xếp như câu thường: *How come you\'re late?*, không phải *How come are you late?*', [
     ['Sao hôm qua bạn không tới?', "How come you didn't come yesterday?", "How come you {didn't|did not} {come|show up|make it} yesterday?", "Why {didn't you|did you not} {come|show up|make it} yesterday?"],
     ['Sao bạn về sớm vậy?', "How come you're home so early?", 'How come you {are {home|back} {so|this|} early|came {home|back} {so|this|} early|got {home|back} {so|this|} early|{left|are leaving} {so|this|} early}?', 'Why are you {home|back} {so|this|} early?', 'Why did you {come {home|back}|leave} {so|this|} early?'],
     ['Sao không ai nói mình biết?', 'How come nobody told me?', 'How come {nobody|no one} told me?', "Why {did {nobody|no one} tell me|didn't {anyone|anybody} tell me|has {nobody|no one} told me}?"],
@@ -233,7 +233,7 @@ export const FRAMES: readonly Frame[] = [
     ['Phim chán tới nỗi tụi mình bỏ về.', 'The movie was so boring we left.', 'The {movie|film} was so {boring|bad} {that|} we {just|} {left|walked out|went home|left early}.'],
     ['Nó nói nhanh quá mình không hiểu.', "He talks so fast I can't understand him.", "He {{talks|speaks} so {fast|quickly} {that|} I can't|{talked|spoke} so {fast|quickly} {that|} I couldn't} {understand|follow} {him|}.", "She {{talks|speaks} so {fast|quickly} {that|} I can't|{talked|spoke} so {fast|quickly} {that|} I couldn't} {understand|follow} {her|}.", '{He|She} {talks|speaks} too fast for me to understand.'],
   ]),
-  f('too-to', 1, 'too … to do', 'quá … nên không … được', 'Đã có *too* là hàm ý không được rồi, khỏi thêm *can\'t*.', [
+  f('too-to', 1, 'too … to do', 'quá … nên không … được', '*Too tired to cook* là mệt quá nên không nấu nổi. Chữ “không” nằm sẵn trong *too … to* rồi, đừng thêm *not* hay *can\'t* nữa.', [
     ['Mình mệt quá, không nấu nổi.', "I'm too tired to cook.", "I {am|was} {too|way too} {tired|exhausted} to cook.", "I am so tired {that|} I can't cook."],
     ['Trễ quá rồi, không gọi được.', "It's too late to call.", 'It is {too|way too} late to call {now|him|her|them|}.'],
     ['Nóng quá không ngủ được.', "It's too hot to sleep.", "It {is|was} {too|way too} hot to sleep.", "{It is so hot {that|} I can't|It was so hot {that|} I couldn't} sleep."],
@@ -275,13 +275,13 @@ export const FRAMES: readonly Frame[] = [
     ['Mình chưa quen lái xe ở đây.', "I'm not used to driving here.", "I am not used to driving here {yet|}.", "I haven't gotten used to driving here {yet|}.", "I'm still getting used to driving here."],
     ['Mình không quen ăn cay.', "I'm not used to spicy food.", 'I am not used to {eating|} spicy food.'],
   ]),
-  f('not-that', 2, 'not that …', 'đâu có … lắm', 'Nói giảm: *not that* + tính từ. *Not very* cũng được, nhưng *not that* đời thường hơn.', [
+  f('not-that', 2, 'not that …', 'đâu có … lắm', '*Not that far* là đâu có xa lắm. *Not very far* cũng được, nhưng *not that* nghe đời thường hơn.', [
     ['Đâu có xa lắm.', "It's not that far.", 'It is not {that|very|too|so|really} far {away|}.'],
     ['Bài kiểm tra đâu có khó lắm.', "The test wasn't that hard.", 'The {test|exam} {was|is} not {that|very|too|so|really} {hard|difficult}.'],
     ['Mình không đói lắm.', "I'm not that hungry.", 'I am not {that|very|too|so|really} hungry.'],
     ['Thật ra cũng đâu tới nỗi tệ.', "It's actually not that bad.", '{Actually, it {is|was}|It {is|was} {actually|}} not {that|so|too} bad.', "{Honestly,|} it {is|was} not that bad {actually|}."],
   ]),
-  f('i-wish', 3, 'I wish …', 'phải chi, ước gì…', 'Ước chuyện không có thật bây giờ thì lùi một thì: *I wish I had…*', [
+  f('i-wish', 3, 'I wish …', 'phải chi, ước gì…', 'Ước điều mình đang không có thì động từ để quá khứ, dù đang nói chuyện bây giờ: *I wish I had more time*.', [
     ['Ước gì mình có nhiều thời gian hơn.', 'I wish I had more time.', '{I wish {that|}|If only} I had more time.'],
     ['Phải chi bạn ở đây.', 'I wish you were here.', '{I wish {that|}|If only} you were here.'],
     ['Ước gì mình biết bơi.', 'I wish I could swim.', '{I wish|If only} I {could|knew how to} swim.'],
@@ -323,7 +323,7 @@ export const FRAMES: readonly Frame[] = [
     ['Bạn không chán hả?', "Don't you get tired of it?", "{Don't you get|Aren't you} {tired|sick|bored} of {it|that|this}?", "{Aren't you|Don't you get} bored?"],
     ['Tụi mình chán ăn ngoài rồi.', "We're tired of eating out.", 'We are {so|really|} {sick|tired|sick and tired} of eating out.'],
   ]),
-  f('even-though', 2, 'even though …', 'dù, mặc dù', 'Một trong hai thôi: đã có *even though* thì không thêm *but*.', [
+  f('even-though', 2, 'even though …', 'dù, mặc dù', 'Tiếng Việt nói “tuy … nhưng …”, tiếng Anh chỉ dùng một chữ thôi: đã có *even though* thì vế kia không có *but*.', [
     ['Dù mệt nhưng mình vẫn đi.', 'I still went even though I was tired.', '{Even though|Although|Though} I was {tired|exhausted}, I {still|} went.', 'I {still|} went {even though|although|though} I was {tired|exhausted}.', 'I was {tired|exhausted}, but I {still|} went {anyway|}.', 'I am still going {even though|although|though} I am {tired|exhausted}.', '{Even though|Although|Though} I am {tired|exhausted}, I am still going.', 'I am {tired|exhausted}, but I am still going.'],
     ['Nó đậu dù không học gì hết.', "He passed even though he didn't study.", "{He {still|} passed {the test|the exam|} {even though|although|though} he|She {still|} passed {the test|the exam|} {even though|although|though} she} didn't study {at all|anything|}.", "{Even though|Although|Though} {he didn't study {at all|anything|}, he|she didn't study {at all|anything|}, she} {still|} passed {the test|the exam|}."],
     ['Mình vẫn thích dù nó hơi mắc.', "I still like it even though it's a bit expensive.", "I {still|} like it {even though|although|though} it is {a {bit|little}|kind of|} {expensive|pricey}.", "It is {a {bit|little}|kind of} {expensive|pricey}, but I {still|} like it."],
@@ -341,7 +341,7 @@ export const FRAMES: readonly Frame[] = [
     ['Bạn hay đem xe đi rửa ở đâu vậy?', 'Where do you get your car washed?', 'Where do you {get|have} your {car|bike|motorbike} washed?'],
     ['Tụi mình mới mướn thợ sơn lại nhà.', 'We just had the house repainted.', 'We {just {got|had}|have just {gotten|got|had}} {the|our} house {repainted|painted}.'],
   ]),
-  f('comparison', 2, 'not as … as / much …-er', 'không … bằng / … hơn nhiều', 'Hơn nhiều là *much* hay *a lot* + so sánh hơn, không dùng *very*. Không bằng: *not as … as*.', [
+  f('comparison', 2, 'not as … as / much …-er', 'không … bằng / … hơn nhiều', 'Hơn nhiều thì nói *much colder* hay *a lot colder*, không nói *very colder*. Không bằng thì nói *not as cold as*.', [
     ['Hôm nay lạnh hơn hôm qua nhiều.', "It's much colder today than yesterday.", 'It is {much|a lot|way|far} colder {today|} than {it was|} yesterday.', 'Today is {much|a lot|way|far} colder than yesterday.'],
     ['Quán này không ngon bằng quán cũ.', "This place isn't as good as the old one.", 'This {place|restaurant|one} is not as good as the {old|other|last} {one|place}.', 'The food here is not as good as {at|} the old place.'],
     ['Mình nấu dở hơn chỉ nhiều.', "I'm a much worse cook than she is.", 'I am a {much|way|far} worse cook than {she is|her}.', 'I am not as good a cook as {she is|her}.', 'I cook {much|a lot|way|far} worse than {she does|her}.', 'She {is a {much|way|far} better cook than {me|I am}|cooks {much|a lot|way|far} better than {me|I do}}.'],
@@ -359,25 +359,25 @@ export const FRAMES: readonly Frame[] = [
     ['Cho mình số bạn, lỡ có gì.', 'Give me your number, just in case.', '{Can you|} {give me|let me have} your {phone|} number{,|} {{just|} in case {something|anything} happens|just in case}{.|?}'],
     ['Để đồ ăn trong tủ lạnh, lỡ nó đói.', 'Leave some food in the fridge in case he gets hungry.', '{There is {some|} food|I {left|put} {some|the|} food|{Leave|Put|Keep} {some|the|} food} in the fridge {just|} in case {he|she} {gets|is} hungry.'],
   ]),
-  f('unless', 3, 'unless …', 'trừ khi', 'Nghĩa đã là *if not*, nên sau nó không thêm *not*.', [
+  f('unless', 3, 'unless …', 'trừ khi', '*Unless you go* là nếu bạn không đi. Chữ “không” nằm sẵn trong *unless* rồi, đừng thêm *not* nữa.', [
     ['Mình không đi, trừ khi bạn đi.', "I'm not going unless you go.", 'I {am not going|will not go} unless you {go {too|}|do|are going|come {too|}|come with me}.'],
     ['Đừng gọi, trừ khi gấp.', "Don't call unless it's urgent.", "Don't call {me|} unless {it is {urgent|an emergency|important}|urgent}."],
     ['Tụi mình sẽ trễ, trừ khi đi ngay bây giờ.', "We'll be late unless we leave now.", 'We will be late unless we {leave|go} {now|right now}.', 'Unless we {leave|go} {now|right now}, we will be late.'],
     ['Nó không ăn rau, trừ khi mình giấu trong canh.', "He won't eat vegetables unless I hide them in soup.", "He {won't|doesn't} eat {any|his|} {vegetables|veggies} unless I hide them in {the|his|} soup.", "She {won't|doesn't} eat {any|her|} {vegetables|veggies} unless I hide them in {the|her|} soup."],
   ]),
-  f('no-matter', 3, 'no matter what / how …', 'dù có … cỡ nào', '*No matter how* + tính từ + chủ từ + động từ. Vế kia không thêm *but*.', [
+  f('no-matter', 3, 'no matter what / how …', 'dù có … cỡ nào', '*No matter how* + tính từ + chủ từ + động từ. Tiếng Việt hay nói “dù … nhưng …”, tiếng Anh thì vế kia không có *but*.', [
     ['Dù có chuyện gì mình cũng ở đây.', "No matter what happens, I'm here for you.", '{No matter what {happens|}|Whatever happens}, {I am|I will be} here {for you|}.', '{I am|I will be} here {for you|} no matter what {happens|}.'],
     ['Dù bận cỡ nào ảnh cũng gọi cho mẹ.', 'No matter how busy he is, he calls his mom.', 'No matter how busy he {is|gets}, he {always|still|} calls {his|} mom.', 'He {always|still|} calls his mom{,|} no matter how busy he {is|gets}.'],
     ['Mình ngủ bao nhiêu cũng thấy mệt.', "No matter how much I sleep, I'm still tired.", 'No matter how {much|long} I sleep, I {am {still|always|}|feel} tired.', 'No matter how {much|long} I sleep, I {still|always} feel tired.'],
     ['Đi đường nào cũng kẹt.', "No matter which way I go, there's traffic.", 'No matter which {way {I|you|we} go|{way|road|route} {I|you|we} take}, there is {always|} {traffic|a traffic jam}.', 'No matter which {way|road|route} {I take, I|you take, you|we take, we} {always|} get stuck {in traffic|}.'],
   ]),
-  f('not-until', 3, "didn't … until …", 'mãi tới khi … mới…', 'Tiếng Việt nói *mới*, tiếng Anh nói ngược lại: *không* làm *cho tới khi*.', [
+  f('not-until', 3, "didn't … until …", 'mãi tới khi … mới…', '“Nửa đêm mới ngủ” thì tiếng Anh nói là không ngủ cho tới nửa đêm: *I didn\'t sleep until midnight*.', [
     ['Mãi nửa đêm mình mới ngủ.', "I didn't go to sleep until midnight.", "I didn't {{go to|get to} {sleep|bed}|fall asleep|sleep} until {midnight|after midnight}."],
     ['Về tới nhà mình mới biết mất ví.', "I didn't notice my wallet was gone until I got home.", "I didn't {notice|realize|know} {that|} {my wallet was {gone|missing}|{I had lost|I lost} my wallet} until I got home.", 'I only {realized|noticed|found out} {that|} {my wallet was {gone|missing}|{I had lost|I lost} my wallet} when I got home.'],
     ['Ba mươi tuổi mình mới học lái xe.', "I didn't learn to drive until I was thirty.", "I didn't learn {how|} to drive until I was thirty."],
     ['Tuần sau mới có lương.', "I don't get paid until next week.", "{I|We} {don't|won't} get paid until next week."],
   ]),
-  f('the-thing-is', 3, 'the thing is, …', 'chuyện là…, khổ nỗi…', 'Mào đầu trước khi nói lý do hay điều khó nói. Nghe rất đời.', [
+  f('the-thing-is', 3, 'the thing is, …', 'chuyện là…, khổ nỗi…', 'Nói câu này trước khi đưa ra lý do hay điều khó nói. Nói chuyện hằng ngày dùng rất nhiều.', [
     ['Mình muốn đi lắm, khổ nỗi hết tiền rồi.', "I want to go. The thing is, I'm broke.", '{I {really|} want to go|I would love to go}{{.|, but} the {thing|problem} is,|, but} I {am broke|have no money|do not have any money|am out of money|do not have the money}.'],
     ['Chuyện là mình lỡ hứa rồi.', 'The thing is, I already promised.', 'The {thing|problem} is, I {already promised|have already promised|promised {already|}}.'],
     ['Khổ nỗi mình không biết lái xe.', "The thing is, I can't drive.", "The {thing|problem} is, I {can't|don't know how to} drive."],
@@ -389,14 +389,14 @@ export const FRAMES: readonly Frame[] = [
     ['Giờ làm ở nhà, mình đỡ tốn tiền xăng.', 'Now that I work from home, I spend less on gas.', 'Now that I {work|am working} {from|at} home, I {spend less {money|} on {gas|petrol}|save {money|} on {gas|petrol}|save {gas|petrol} money}.'],
     ['Giờ trời mát rồi, đi dạo đi.', "Now that it's cooler, let's go for a walk.", "Now that {{it|the weather} is {cool|cooler|nice and cool}|it has cooled down}, {let's|shall we|we should|how about we} {go for|take} a walk{.|?}"],
   ]),
-  f('as-long-as', 3, 'as long as …', 'miễn sao, miễn là', 'Đưa điều kiện. Sau nó để hiện tại.', [
+  f('as-long-as', 3, 'as long as …', 'miễn sao, miễn là', 'Được thôi, với một điều kiện. Sau *as long as* động từ để hiện tại, không có *will*.', [
     ['Đi đâu cũng được, miễn có máy lạnh.', "I'll go anywhere as long as there's AC.", "{I will go anywhere|Anywhere is fine|We can go anywhere|Anywhere's fine} as long as {there is|it has|they have} {AC|air conditioning|air con|an air conditioner}."],
     ['Miễn bạn vui là được.', "As long as you're happy.", "{That is fine|It is fine|I am {happy|fine}|That is all that matters|} as long as you are happy."],
     ['Bạn mượn được, miễn là nhớ trả.', 'You can borrow it as long as you give it back.', 'You can borrow it{,|} as long as you {give it back|return it|remember to {give it back|return it}|bring it back}.'],
     ['Mắc chút cũng được, miễn xài bền.', "I don't mind paying more as long as it lasts.", "{I don't mind paying {{a {little|bit}|} more|extra}|It can be {a {little|bit}|} {expensive|pricey}|It's okay if it's {a {little|bit}|} {expensive|pricey}} as long as it {lasts{| a long time}|is durable}."],
   ]),
 
-  f('if-had', 4, 'if I had done …, I would have …', 'hồi đó mà … thì đã…', 'Tiếc chuyện không xảy ra: vế *if* là *had* + cột ba, vế kia là *would have* + cột ba.', [
+  f('if-had', 4, 'if I had done …, I would have …', 'hồi đó mà … thì đã…', 'Chuyện qua rồi, giờ nghĩ “hồi đó mà…”: vế *if* là *had* + cột ba, vế kia là *would have* + cột ba.', [
     ['Biết trước thì mình đã không đi.', "If I had known, I wouldn't have gone.", "{If I had known {beforehand|in advance|earlier|before|}|Had I known}, I {wouldn't|would not} have {gone|come}.", "I wouldn't have {gone|come} if I had known."],
     ['Bạn mà gọi thì mình đã ra đón rồi.', 'If you had called, I would have picked you up.', 'If you had called {me|}, I {would|could} have {picked you up|come to get you|come and gotten you|come to pick you up}.', 'I {would|could} have picked you up if you had called {me|}.'],
     ['Hồi đó mà học thì mình đã đậu.', 'If I had studied, I would have passed.', 'If I had studied {harder|more|}, I would have passed {the {test|exam}|}.', 'I would have passed {the {test|exam}|} if I had studied {harder|more|}.'],
@@ -408,13 +408,13 @@ export const FRAMES: readonly Frame[] = [
     ['Càng sớm càng tốt.', 'The sooner, the better.', 'The {sooner|earlier}{,|} the better.', 'As soon as possible.'],
     ['Bạn càng lo thì càng khó ngủ.', 'The more you worry, the harder it is to sleep.', 'The more you worry, the harder it {is|gets|will be} to {sleep|fall asleep|get to sleep}.', 'The more you worry, the harder it is for you to {sleep|fall asleep}.'],
   ]),
-  f('if-not-for', 4, "if it weren't for …", 'không có … thì đã…', 'Nhờ ai, nhờ cái gì mà khác đi. Chuyện đã qua: *if it hadn\'t been for* + *would have*.', [
+  f('if-not-for', 4, "if it weren't for …", 'không có … thì đã…', '*If it weren\'t for you* là nếu không có bạn. Chuyện đã qua thì nói *if it hadn\'t been for*, vế kia là *would have*.', [
     ['Không có bạn thì mình lạc rồi.', "If it weren't for you, I'd be lost.", "If it {weren't|wasn't|hadn't been} for you, I would {be lost|have {gotten|been} lost}.", '{Without you|If not for you}, I would {be lost|have {gotten|been} lost}.'],
     ['Không có mấy đứa nhỏ thì tụi mình đã dọn đi rồi.', "If it weren't for the kids, we would have moved.", "If it {weren't|wasn't|hadn't been} for the {kids|children}, we would have {{already|} moved {away|out|}|left}.", 'Without the {kids|children}, we would have moved {away|out|}.'],
     ['Không nhờ ly cà phê đó chắc mình ngủ gục rồi.', "If it hadn't been for that coffee, I would have fallen asleep.", "If it {weren't|wasn't|hadn't been} for that {cup of|} coffee, I {would {probably|} have|would have probably|might have} {fallen asleep|dozed off}.", '{Without that {cup of|} coffee|If not for that {cup of|} coffee}, I would have {{probably|} fallen asleep|dozed off}.'],
     ['Không vướng công việc thì mình đi với bạn liền.', "If it weren't for work, I'd go with you.", "If it {weren't|wasn't} for {work|my job}, I would {{definitely|totally|} {go|come} with you {right away|in a heartbeat|}}.", "If I {{weren't|wasn't} busy with work|didn't have {to work|work}}, I would {go|come} with you {right away|}."],
   ]),
-  f('what-is', 4, 'what I … is …', 'cái mình … là', 'Muốn nhấn vào điều gì thì cho nó ra sau: *What I need is…*', [
+  f('what-is', 4, 'what I … is …', 'cái mình … là', 'Muốn nhấn vào điều gì thì để nó ra sau: *What I need is some sleep*, cái mình cần là ngủ một giấc.', [
     ['Cái mình cần bây giờ là ngủ một giấc.', 'What I need right now is some sleep.', 'What I need {right now|now|} is {some sleep|a {good|} nap|a good {sleep|night of sleep}|to {sleep|get some sleep|take a nap}|sleep}.', "What I need {right now|now|} is a good night's sleep."],
     ['Điều mình thích ở ảnh là ảnh thật thà.', 'What I like about him is his honesty.', "What I like about him is {his honesty|how honest he is|{that|} he's honest}."],
     ['Cái làm mình bực là nó không xin lỗi.', "What bothers me is that he didn't apologize.", "What {bothers|annoys|bugs|upsets|bothered|annoyed} me is {that|} {he|she} {{didn't|doesn't|won't} {apologize|say sorry}|{never|hasn't} {apologized|said sorry}}.", "What {makes|made} me {mad|angry} is {that|} {he|she} {didn't {apologize|say sorry}|{never|hasn't} {apologized|said sorry}}."],
@@ -426,13 +426,13 @@ export const FRAMES: readonly Frame[] = [
     ['Tụi mình đâu có muốn cãi nhau trước mặt con.', 'The last thing we want is to fight in front of the kids.', 'The last thing we want {is to|to do is {to|}} {fight|argue} in front of {the kids|our kids|the children|our son|our daughter}.', "We {really|} don't want to {fight|argue} in front of {the kids|our kids|the children|our son|our daughter}."],
     ['Không ngờ lại gặp sếp ở đó.', 'The last person I expected to see there was my boss.', 'The last person I {expected to|thought I would} see there was my boss.', "I didn't expect to {see|meet|run into} my boss there.", 'My boss was the last person I expected to see there.'],
   ]),
-  f('as-if', 4, 'as if … / like …', 'như thể, làm như', 'Chuyện không thật thì lùi một thì: *as if he owned the place*. Nói thường thì *like* cũng được.', [
+  f('as-if', 4, 'as if … / like …', 'như thể, làm như', 'Chuyện không có thật thì động từ để quá khứ: *as if he owned the place*. Nói hằng ngày thì dùng *like* cũng được.', [
     ['Nó làm như không quen mình.', "He acted as if he didn't know me.", "{He {acted|acts|is acting} {as if|as though|like} he|She {acted|acts|is acting} {as if|as though|like} she} {didn't|doesn't} know me.", '{He|She} {pretended|pretends} not to know me.'],
     ['Ảnh nói cứ như chuyện dễ lắm.', 'He talks as if it were easy.', 'He {talks|talked|makes it sound|made it sound} {as if|as though|like} {it|that} {were|was|is} {so|really|very|} easy.'],
     ['Đừng làm như bạn không biết.', "Don't act like you don't know.", "{{Don't act|Stop acting} {as if|as though|like}|{Don't pretend|Stop pretending} {like|that|}} you {don't|didn't} know.", "{Don't pretend|Stop pretending} not to know."],
     ['Mình thấy như vừa ngủ có năm phút.', 'I feel like I only slept five minutes.', '{I feel|It feels} {as if|as though|like} I {{only|just} slept {for|}|have {only|just} slept {for|}} five minutes.'],
   ]),
-  f('about-time', 4, "it's about time …", 'tới lúc … rồi đó', 'Đáng lẽ phải làm rồi, nên động từ sau để quá khứ: *It\'s about time you called*.', [
+  f('about-time', 4, "it's about time …", 'tới lúc … rồi đó', 'Đáng lẽ phải làm từ lâu rồi, nên động từ sau để quá khứ dù đang nói chuyện bây giờ: *It\'s about time you called*.', [
     ['Tới lúc bạn nghỉ ngơi rồi đó.', "It's about time you took a break.", "It is {about|high|} time you {took a break|got some rest|rested}.", 'It is time for you to {take a break|rest|get some rest}.'],
     ['Cũng tới lúc tụi mình mua nệm mới rồi.', "It's about time we got a new mattress.", 'It is {about|high|} time we {got|bought} a new {mattress|bed}.', 'It is time {for us|} to {get|buy} a new mattress.'],
     ['Giờ bạn mới tới hả!', "It's about time you got here!", '{It is|} about time you {got here|showed up|came|arrived}!', "You {finally {got here|made it|showed up}|are finally here}!"],
@@ -444,7 +444,7 @@ export const FRAMES: readonly Frame[] = [
     ['Lái kiểu đó thế nào cũng có ngày gây tai nạn.', "If he drives like that, he's bound to have an accident.", 'If {he {drives|keeps driving} like that, he is|she {drives|keeps driving} like that, she is|you {drive|keep driving} like that, you are} bound to {have|cause|get into|get in} an accident {someday|one day|sooner or later|}.', 'Driving like that, {he is|she is|you are} bound to {have|cause|get into|get in} an accident {someday|one day|}.'],
     ['Đi giờ này thế nào cũng kẹt xe.', "There's bound to be traffic at this hour.", 'There is bound to be {traffic|a traffic jam|heavy traffic} {at this {hour|time}|right now|now}.', '{We are|You are} bound to get stuck in traffic {at this {hour|time}|now}.', 'If {we|you} {go|leave} now, {we are|you are} bound to get stuck in traffic.'],
   ]),
-  f('not-that-just', 4, "it's not that …, it's just …", 'không phải là…, chỉ là…', 'Gạt cách hiểu sai rồi mới nói lý do thật. Rất hay dùng khi từ chối.', [
+  f('not-that-just', 4, "it's not that …, it's just …", 'không phải là…, chỉ là…', 'Nói trước điều không phải, rồi mới nói lý do thật. Hay dùng khi muốn từ chối cho khéo.', [
     ['Không phải mình không thích, chỉ là hơi mắc.', "It's not that I don't like it, it's just a bit expensive.", "It is not that I don't like it, {it is just|just} {that it is|} {a {bit|little}|kind of|too|} {expensive|pricey}.", "It is not that I don't like it. It is just {that it is|} {a {bit|little}|kind of|too|} {expensive|pricey}."],
     ['Không phải mình giận, chỉ là mình mệt.', "It's not that I'm mad, I'm just tired.", "It is not that I am {mad|angry|upset}{,|.} {it is just that I am|I am just} tired.", "I am not {mad|angry|upset}{,|.} {it is just that I am|I am just|just} tired."],
     ['Không phải tụi mình không tin bạn.', "It's not that we don't trust you.", "It is not {that|like} we don't {trust|believe} you."],

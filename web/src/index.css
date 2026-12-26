@@ -132,6 +132,8 @@ a.who{display:grid;place-items:center;min-height:34px;width:34px;height:34px;pad
 .turning span{transition:color .5s}
 .turning .now{color:var(--text);font-weight:500}
 .turning .en{color:var(--ok)}
+.turning [role=button]{border-radius:6px;cursor:pointer;box-decoration-break:clone;-webkit-box-decoration-break:clone;-webkit-tap-highlight-color:transparent}
+.turning [role=button]:hover{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:5px}
 .beside .now{padding:3px 7px;border-radius:7px;background:color-mix(in srgb,var(--focus) 24%,transparent);box-shadow:-3px 0 0 var(--focus);box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .say{font-size:clamp(29px,3.7vw,46px);line-height:1.24;letter-spacing:-.026em;text-wrap:pretty}
 .read{margin-top:14px;max-width:36em;font-size:20px;line-height:1.7;text-wrap:pretty}
@@ -239,7 +241,7 @@ h2+.cards{margin-top:16px}
 .body{flex:1;padding:clamp(8px,5vh,64px) 0 28px}
 .beside{display:none}
 .before{margin-bottom:8px;color:var(--text-muted);text-wrap:pretty}
-.para{font-size:17px;line-height:1.75;color:var(--text-muted);text-wrap:pretty}.para b{color:var(--text)}
+.work .turning{margin:0}.work .turning .now{font-weight:700}
 .asked{font-size:19px;line-height:1.45;font-weight:500;letter-spacing:-.01em;text-wrap:pretty}
 .ans{--l:44px;display:block;width:100%;margin-top:24px;padding:18px 22px;border:2px solid var(--border-strong);border-radius:18px;outline:0;resize:none;overflow:hidden;field-sizing:content;min-height:calc(var(--l) * 2 + 40px);background:var(--surface);color:var(--text);font:500 26px/var(--l) 'Be Vietnam Pro',system-ui,sans-serif;letter-spacing:-.015em;transition:border-color .15s,box-shadow .15s}
 .ans:focus,.ans:focus-visible{outline:0;border-radius:18px;border-color:var(--focus);box-shadow:0 0 0 5px color-mix(in srgb,var(--focus) 20%,transparent)}

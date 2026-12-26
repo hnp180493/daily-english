@@ -165,29 +165,53 @@ export interface Session {
   open?: Grade;
   /** When it began. */
   at?: number;
+  /** This is one sentence done once more, asked for in the middle of another session: that one, as it was left. */
+  under?: Session;
 }
-export const session = stored<Session | null>('session', (raw) => {
+function cleanSession(raw: unknown): Session | null {
   if (!isObject(raw) || !Array.isArray(raw.items) || !Array.isArray(raw.log)) return null;
   const items = raw.items.filter((x): x is string => typeof x === 'string');
   const i = Number(raw.i);
   if (!items.length || items.length !== raw.items.length || !(i >= 0 && i <= items.length) || items.some((id) => !find(id))) return null;
   const log = items.map((_, k) => (isObject((raw.log as unknown[])[k]) ? ((raw.log as unknown[])[k] as Entry) : null));
   const open = log[i] && isObject(raw.open) && Array.isArray(raw.open.segs) && Array.isArray(raw.open.mistakes) ? (raw.open as unknown as Grade) : undefined;
-  return { title: String(raw.title ?? ''), back: String(raw.back ?? '#/'), items, i, log, open, text: typeof raw.text === 'string' ? raw.text : '', hints: Number(raw.hints) || 0, at: Number(raw.at) || 0 };
-});
+  const under = cleanSession(raw.under);
+  return { title: String(raw.title ?? ''), back: String(raw.back ?? '#/'), items, i, log, open, text: typeof raw.text === 'string' ? raw.text : '', hints: Number(raw.hints) || 0, at: Number(raw.at) || 0, ...(under ? { under } : {}) };
+}
+export const session = stored<Session | null>('session', cleanSession);
 /** Writes what the sentence on screen ended as and goes to the next one. */
 export function leave(s: Session): void {
   const e = s.log[s.i];
   const f = find(s.items[s.i]);
   const at = e?.at ?? Date.now();
   if (e && f) progress.set(record(progress.get(), { id: f.id, ok: e.ok, hint: e.hint, mine: e.mine, think: e.think, topics: e.topics, said: e.said, fixed: e.fixed, frame: f.sentence.frame }, dayOf(at), at));
-  session.set({ ...s, i: s.i + 1, text: '', hints: 0, open: undefined });
+  session.set(s.under ?? { ...s, i: s.i + 1, text: '', hints: 0, open: undefined });
+}
+/** Back from a sentence done once more to where the session was; its grade counts, if there is one. */
+export function resume(): void {
+  const s = session.get();
+  if (!s?.under) return;
+  if (s.log[s.i]) leave(s);
+  else session.set(s.under);
+}
+/**
+ * Asks a sentence that stands in English already once more, then the session goes on where it was. What it ends as is one more
+ * try at it; what this session counts stays the first grade.
+ */
+export function revisit(id: string): void {
+  resume();
+  const s = session.get();
+  if (!s || !find(id)) return;
+  // the answer of the one on screen was shown: it is done
+  if (s.log[s.i] && !s.open) leave(s);
+  session.set({ title: s.title, back: s.back, items: [id], i: 0, log: [null], text: '', at: Date.now(), under: session.get()! });
 }
 /**
  * A session left right after a sentence was graded: that grade counts, the learner saw the answer. One they may still put right
- * alone waits for them, unless this session `ends`.
+ * alone waits for them, unless this session `ends`. A sentence done once more does not wait: the session itself does.
  */
 export function settleOpen(ends = false): void {
+  resume();
   const s = session.get();
   if (s?.log[s.i] && (ends || !s.open)) leave(s);
 }

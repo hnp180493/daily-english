@@ -166,7 +166,7 @@ export default [
       ['I {eat|ate|am eating|eating} when', 'I was eating when', 'qua-khu', 'Đang ăn dở thì…: *I was eating when…*'], ['my {hand|hands}', 'my arms', 'dung-tu', 'Cánh tay là *arm*. *Hand* chỉ là bàn tay.'], ['started {itch|itchy}', 'started itching', 'dang-tu', 'Sau *start* là *itching* hay *to itch*. *Itchy* là tính từ.']),
     s('Nó nhìn tui rồi hỏi: “Sao mặt mày đỏ vậy?”', 'She looked at me and asked, "How come your face is so red?"',
       ['{She|He} looked at me and {asked|said}, "{How come your face is {{so|that|all} red|red|so red like that}|Why is your face {so|that|all|} red|How come you are so red}?"', '{She|He} looked at me and asked why my face was {so|all} red.'],
-      'Sao mà…: hỏi thân mật, không đảo.', '*How come*, nhìn tui: *look at me*', 'how-come',
+      'Sao mà…: hỏi thân mật, xếp như câu thường.', '*How come*, nhìn tui: *look at me*', 'how-come',
       ["looked {me|to me|on me}", "looked at me", "gioi-tu", "Nhìn ai là *look at*."], ["{how come is your face|why your face is|why your face}", "how come your face is", "cau-hoi", "Sau *how come* xếp như câu thường: *your face is*."], ["how come your face so", "how come your face is so", "be", "*Red* là tính từ nên cần *is*: *your face is so red*."], ["{she|he} {look|looks} at", "she looked at", "qua-khu", "Chuyện tối thứ bảy: *looked*."]),
     s('Tui ăn tôm từ nhỏ tới giờ có bị gì đâu.', "I've been eating shrimp since I was a kid, and I've never had a problem.",
       ['I have {been eating|eaten} shrimp {since I was {a {kid|child}|little|small|young}|my whole life|all my life}, {and|but} {{I have |}never had {a problem|any problems|any problem|any trouble|a reaction}|nothing {has |}{ever |}happened|{I have |}never been allergic {to it|}}.'],

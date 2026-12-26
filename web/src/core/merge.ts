@@ -115,8 +115,9 @@ export function applyDoc(d: Doc): void {
   ownTexts.set(d.own);
   saved.set(d.saved);
   // a session on a text that is not here any more cannot go on
-  const s = session.get();
-  if (s?.items.some((id) => !find(id))) return void session.set(null);
+  const now = session.get();
+  const s = now?.under ?? now;
+  if ([...(now?.items ?? []), ...(s?.items ?? [])].some((id) => !find(id))) return void session.set(null);
   if (!s?.at) return;
   // sentences done on another machine since this session began are not asked again; the one on screen is left alone
   const open = globalThis.window?.location?.hash === '#/dich' || !!s.log[s.i] || !!s.text.trim();
@@ -124,5 +125,6 @@ export function applyDoc(d: Doc): void {
   const keep = s.items.map((id, k) => k < from || !((d.progress.seen[id]?.at ?? 0) > s.at!));
   if (keep.every(Boolean)) return;
   const items = s.items.filter((_, k) => keep[k]);
-  session.set(items.length > s.i ? { ...s, items, log: s.log.filter((_, k) => keep[k]) } : null);
+  const rest = items.length > s.i ? { ...s, items, log: s.log.filter((_, k) => keep[k]) } : null;
+  session.set(rest && now?.under ? { ...now, under: rest } : rest);
 }

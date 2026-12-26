@@ -4,7 +4,7 @@ import { useAiStatus } from '../core/ai';
 import { gradeWithAi } from '../core/aiGrade';
 import { caretOf, fixable, headOf, kept as keptOf, spots, usable } from '../core/explain';
 import { diffWords, gradeLocally, rightText, samePlain, sameWords } from '../core/grade';
-import { find, leave, lesson, session, type Entry, type Found, type Session } from '../core/plan';
+import { find, leave, lesson, resume, revisit, session, type Entry, type Found, type Session } from '../core/plan';
 import { dayOf, daysBetween, progress } from '../core/progress';
 import { hush, say } from '../core/say';
 import { settings } from '../core/settings';
@@ -14,7 +14,7 @@ import { Icon, type IconName } from '../ui/Icon';
 import { useKeys, type KeyName } from '../ui/keys';
 import { KeysHelp } from '../ui/KeysHelp';
 import { openLesson, passagesOf } from '../ui/lessonView';
-import { PassageText } from '../ui/PassageText';
+import { PassageText, type Press } from '../ui/PassageText';
 import { SaveButton } from '../ui/SaveButton';
 import { moved, toast, tooSoon } from '../ui/press';
 
@@ -33,7 +33,7 @@ export default function SessionPage() {
     if (stale && x?.i === graded) leave(x);
   }, [stale, graded]);
   if (!s || stale) return null;
-  return s.i >= s.items.length ? <End s={s} /> : <One key={s.i} s={s} f={find(s.items[s.i])!} />;
+  return s.i >= s.items.length ? <End s={s} /> : <One key={`${s.at}-${s.i}`} s={s} f={find(s.items[s.i])!} />;
 }
 
 /** What of a passage stands in English by now: graded in this session, or on another day and not asked again here. */
@@ -42,6 +42,9 @@ const inEnglish = (s: Session, passage: Passage, seen: Record<string, unknown>) 
   const at = s.items.indexOf(id);
   return at < 0 ? !!seen[id] : at < s.i;
 };
+
+/** A sentence that stands in English is pressed to do it once more. */
+const onceMore = (id: string): Press => ({ label: 'Bấm để dịch lại câu này', go: () => revisit(id) });
 
 /** The key written on a button. The purple one has none: it is always Enter. */
 const SHOWN: Partial<Record<KeyName, string>> = { listen: 'Ctrl Space', skip: 'Ctrl ]', again: 'R', right: '1', wrong: '2' };
@@ -86,8 +89,9 @@ function One({ s, f }: { s: Session; f: Found }) {
     asking.current.forEach((c) => c.abort());
     asking.current = [];
   };
-  const lastOne = s.i === s.items.length - 1;
-  const nextLabel = lastOne ? 'Xem kết quả' : 'Câu tiếp';
+  /** The session itself, also while one of its sentences is done once more. */
+  const main = s.under ?? s;
+  const nextLabel = s.under ? 'Làm tiếp' : s.i === s.items.length - 1 ? 'Xem kết quả' : 'Câu tiếp';
 
   const put = (e: Entry) => session.set({ ...session.get()!, log: session.get()!.log.map((x, k) => (k === s.i ? { at: Date.now(), ...e } : x)) });
   const next = () => {
@@ -236,17 +240,26 @@ function One({ s, f }: { s: Session; f: Found }) {
   const seen = progress.get().seen;
   // right, or the sample was shown: the sentence turns to English in the passage at once
   const turned = step === 'skipped' || (step === 'done' && grade?.verdict === 'ok');
+  const passageText = f.passage && (
+    <PassageText passage={f.passage} now={(k) => k === f.index}
+      english={(k) => (k === f.index ? turned : inEnglish(main, f.passage!, seen)(k))}
+      press={(k) => {
+        const id = `s:${f.passage!.id}:${k}`;
+        if (s.under && k !== f.index && id === main.items[main.i]) return { label: 'Quay lại câu đang làm', go: resume };
+        return (k === f.index ? turned : inEnglish(main, f.passage!, seen)(k)) ? onceMore(id) : undefined;
+      }} />
+  );
   const screen = (work: ReactNode, dock: ReactNode) => (
     <div className={f.passage ? 'sess has-side' : 'sess'} ref={page}>
       <header className="top">
         <a className="x" href={s.back} aria-label={`Thoát ${s.title}`}><Icon name="close" size={22} /><span className="cut">{s.title}</span></a>
-        <div className="ticks" aria-hidden="true">{s.items.map((id, k) => <i key={id} className={k < s.i || (k === s.i && entry) ? 'on' : k === s.i ? 'at' : ''} />)}</div>
-        <span className="muted count">{s.i + 1}/{s.items.length}</span>
+        <div className="ticks" aria-hidden="true">{main.items.map((id, k) => <i key={id} className={k < main.i || (k === main.i && main.log[k]) ? 'on' : k === main.i ? 'at' : ''} />)}</div>
+        <span className="muted count">{Math.min(main.i + 1, main.items.length)}/{main.items.length}</span>
         <KeysHelp />
       </header>
       <main className="body">
         <div className="work">{work}</div>
-        {f.passage && <aside className="beside" aria-label="Cả đoạn"><h2>{f.passage.title}</h2><PassageText passage={f.passage} english={(k) => (k === f.index ? turned : inEnglish(s, f.passage!, seen)(k))} now={(k) => k === f.index} /></aside>}
+        {f.passage && <aside className="beside" aria-label="Cả đoạn"><h2>{f.passage.title}</h2>{passageText}</aside>}
       </main>
       <div className="dock"><div className="dock-in">{dock}</div></div>
     </div>
@@ -258,9 +271,9 @@ function One({ s, f }: { s: Session; f: Found }) {
     const busy = step === 'checking';
     return screen(
       <>
-            {all && f.passage
-              ? <p className="para">{f.passage.sentences.map((x, k) => <span key={k}>{k === f.index ? <b>{x.vi}</b> : x.vi} </span>)}</p>
-              : <><p className={f.short ? 'before' : 'before narrow-only'}>{f.short ? 'Câu ngắn, gõ nhanh' : before}</p><h1 className="say">{q.vi}</h1></>}
+            {all && passageText
+              ? passageText
+              : <><p className={f.short || s.under ? 'before' : 'before narrow-only'}>{s.under ? 'Dịch lại câu này' : f.short ? 'Câu ngắn, gõ nhanh' : before}</p><h1 className="say">{q.vi}</h1></>}
             <p className="sr" role="status">{step === 'fix' && first && spots(first).map((x) => x.wrong || (x.after ? `thiếu chữ sau ${x.after}` : 'thiếu chữ đầu câu')).join(', ')}</p>
             {first && <Spots grade={first} live={live} atLeast={unsure(first)} id="spots" />}
             <textarea ref={box} className="ans" rows={1} lang="en" spellCheck={false} autoCapitalize="sentences" autoComplete="off" autoCorrect="off" enterKeyHint="done" maxLength={400}
@@ -281,7 +294,7 @@ function One({ s, f }: { s: Session; f: Found }) {
       <>
         {first
           ? <button type="button" className="key" data-key="skip" onClick={(e) => !tooSoon(e.detail) && (busy && asking.current.pop()?.abort(), setStep('done'))}>Xem đáp án<kbd aria-hidden="true">Ctrl ]</kbd></button>
-          : <button type="button" className="key" data-key="skip" onClick={(e) => !tooSoon(e.detail) && (stop(), skip())}>Bỏ qua<kbd aria-hidden="true">Ctrl ]</kbd></button>}
+          : <button type="button" className="key" data-key="skip" onClick={(e) => !tooSoon(e.detail) && (stop(), s.under && !redo ? resume() : skip())}>{s.under && !redo ? 'Quay lại' : 'Bỏ qua'}<kbd aria-hidden="true">Ctrl ]</kbd></button>}
         <button type="button" className="go" data-key="go" aria-disabled={busy} onClick={(e) => !busy && !tooSoon(e.detail) && void check()}><Label busy={busy}>Kiểm tra</Label></button>
       </>,
     );
@@ -377,7 +390,7 @@ function End({ s }: { s: Session }) {
           <div className="job-go"><a className="go" ref={button} href={s.back} onClick={() => session.set(null)}>Xong</a>{then && <button type="button" className="key" onClick={() => { session.set(null); openLesson(then); }}>Bài tiếp: <span className="cut">{then.title}</span></button>}</div>
           {rows.length > 0 && <ul className="rows gap">{rows.map((r) => <li key={r.id}><b>{r.vi}</b>{r.e.said && <Said of={r.e} />}<small>{r.why}</small></li>)}</ul>}
         </section>
-        {passages.length > 0 && <section className="panel">{passages.map((x) => <div key={x.id}><div className="with-save"><h2>{x.title}</h2><SaveButton id={`p:${x.id}`} /></div><PassageText passage={x} english={inEnglish(s, x, p.seen)} now={() => false} /></div>)}</section>}
+        {passages.length > 0 && <section className="panel">{passages.map((x) => <div key={x.id}><div className="with-save"><h2>{x.title}</h2><SaveButton id={`p:${x.id}`} /></div><PassageText passage={x} english={inEnglish(s, x, p.seen)} now={() => false} press={(k) => (inEnglish(s, x, p.seen)(k) ? onceMore(`s:${x.id}:${k}`) : undefined)} /></div>)}</section>}
       </div>
     </main>
   );

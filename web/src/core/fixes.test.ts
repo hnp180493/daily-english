@@ -5,8 +5,8 @@ import { fromAi, gradeRequest, readAnswer } from './aiGrade';
 import { byRows, diffWords, gather, gradeLocally, rightText, shortened } from './grade';
 import { applyDoc, cleanDoc, emptyDoc, mergeDocs } from './merge';
 import { cutSentences } from './ownText';
-import { dayPlan, find, session, startSession } from './plan';
-import { addDays, emptyProgress, record } from './progress';
+import { dayPlan, find, resume, revisit, session, settleOpen, startSession } from './plan';
+import { addDays, emptyProgress, progress, record } from './progress';
 import { change, cleanSettings, settings } from './settings';
 
 const row = (wrong: string, right: string) => ({ wrong, right });
@@ -297,4 +297,43 @@ test('what was done on the phone is not asked again on the PC', () => {
   session.set({ ...session.get()!, text: '' });
   applyDoc(done(ids));
   expect(session.get()).toBeNull();
+});
+
+const G = { ok: true, hint: false, misses: 0 };
+test('a sentence done once more, in the middle of a session, gives that session back as it was', () => {
+  const ids = [0, 1, 2].map((i) => `s:di-tre:${i}`);
+  progress.set(emptyProgress());
+  startSession('Buổi hôm nay', '#/', ids.slice(1));
+  session.set({ ...session.get()!, text: 'half a sen', hints: 1 });
+  const was = session.get()!;
+  revisit(ids[0]);
+  expect(session.get()).toMatchObject({ items: [ids[0]], i: 0, text: '', under: was });
+  // another one instead: never a session under a session under a session
+  revisit(ids[2]);
+  expect(session.get()).toMatchObject({ items: [ids[2]], under: was });
+  resume();
+  expect(session.get()).toEqual(was);
+  expect(progress.get().seen).toEqual({});
+  // graded: it counts, and the session is back too
+  revisit(ids[0]);
+  session.set({ ...session.get()!, log: [G] });
+  settleOpen();
+  expect(session.get()).toEqual(was);
+  expect(progress.get().seen[ids[0]].ok).toBe(true);
+  // the one on screen was graded and its answer shown: it is written down, and the session goes on behind it
+  session.set({ ...was, log: [G, null] });
+  revisit(ids[0]);
+  expect(progress.get().seen[ids[1]].ok).toBe(true);
+  resume();
+  expect(session.get()).toMatchObject({ i: 1, text: '' });
+  progress.set(emptyProgress());
+  session.set(null);
+});
+test('what the phone did leaves the sentence done once more on screen', () => {
+  const ids = [0, 1, 2].map((i) => `s:di-tre:${i}`);
+  startSession('Buổi hôm nay', '#/', ids.slice(1));
+  revisit(ids[0]);
+  applyDoc({ ...emptyDoc(), progress: { ...emptyProgress(), seen: { [ids[2]]: { day: '2030-01-01', at: Date.now() + 60_000, ok: true } } } });
+  expect(session.get()).toMatchObject({ items: [ids[0]], under: { items: [ids[1]] } });
+  session.set(null);
 });
