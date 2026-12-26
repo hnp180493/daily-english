@@ -98,7 +98,12 @@ a.who{display:grid;place-items:center;min-height:34px;width:34px;height:34px;pad
 .links button,.links a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0;border:0;background:none;color:var(--text-muted);font-size:15px;font-weight:500}
 .links .icon{color:var(--warn)}
 .links button:hover,.links a:hover{color:var(--text)}
-.links.tight{margin:0}
+.links.tight{margin:0}.links .kept .icon{fill:currentColor}
+.with-save{display:flex;align-items:flex-start;gap:10px}.with-save>:first-child{flex:1;min-width:0}
+.save{flex:none;display:grid;place-items:center;width:44px;height:44px;margin:-8px -10px -8px 0;padding:0;border:0;border-radius:12px;background:none;color:var(--text-muted)}
+.save:hover{color:var(--text);background:var(--key)}
+.save[aria-pressed=true]{color:light-dark(var(--focus),var(--accent))}.save[aria-pressed=true] .icon{fill:currentColor}
+.none .icon{display:inline-block;vertical-align:-3px}.saved{margin-top:30px}.saved .job-go{margin:16px 0 18px}
 .choice{display:inline-flex;max-width:100%;padding:4px;border-radius:12px;background:var(--key)}
 .choice button{min-height:40px;padding:0 14px;border:0;border-radius:9px;background:none;color:var(--text-muted);font-size:15px;font-weight:500;white-space:nowrap}
 .choice button:hover{color:var(--text)}

@@ -26,9 +26,15 @@ export function Marked({ segs, small }: { segs: readonly Seg[]; small?: boolean 
 /** What the learner wrote the last time, with what was wrong in it marked. */
 export const Said = ({ of }: { of: SaidOf }) => <Marked small segs={of.fixed ? diffWords(of.said ?? '', of.fixed) : [{ same: of.said ?? '' }]} />;
 
-/** Every correction by itself: what was written, what belongs there, and why. While the AI is writing, the next reason has a place already. */
+/**
+ * The corrections that have a reason: what was written, what belongs there, and why. One without a reason says nothing that the
+ * marked sentence does not show already. While the AI is writing, the next reason has a place.
+ */
 export function Points({ grade, live }: { grade: Grade; live?: boolean }) {
-  const { points: list, rest } = points(grade);
+  const { points: every, rest } = points(grade);
+  const next = live ? every.find((p) => !p.reasons.length) : undefined;
+  const list = every.filter((p) => p.reasons.length || p === next);
+  if (!list.length && !rest.length) return null;
   return (
     <ul className="pts">
       {list.map((p, i) => (

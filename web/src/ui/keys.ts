@@ -3,12 +3,12 @@
 // and work while typing; the plain ones are the old site's and wait until nobody types.
 import { useEffect } from 'react';
 
-export type KeyName = 'listen' | 'hint' | 'skip' | 'again' | 'right' | 'wrong' | 'go' | 'keys';
+export type KeyName = 'listen' | 'hint' | 'skip' | 'again' | 'right' | 'wrong' | 'go' | 'save' | 'keys';
 
 type Press = Pick<KeyboardEvent, 'code' | 'key' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey'>;
 
 const WITH_CTRL: Record<string, KeyName> = { Space: 'listen', Slash: 'hint', BracketRight: 'skip' };
-const ALONE: Record<string, KeyName> = { KeyR: 'again', Digit1: 'right', Numpad1: 'right', Digit2: 'wrong', Numpad2: 'wrong', Enter: 'go', NumpadEnter: 'go' };
+const ALONE: Record<string, KeyName> = { KeyR: 'again', KeyS: 'save', Digit1: 'right', Numpad1: 'right', Digit2: 'wrong', Numpad2: 'wrong', Enter: 'go', NumpadEnter: 'go' };
 
 /** What a press means. By the place of the key, not its letter: a Vietnamese layout types "ơ" with "]". */
 export function keyOf(e: Press, typing: boolean): KeyName | undefined {
@@ -25,6 +25,7 @@ export const KEY_ROWS: readonly (readonly [readonly string[], string])[] = [
   [['Ctrl', '/'], 'Gợi ý'],
   [['Ctrl', ']'], 'Bỏ qua, xem đáp án, sang câu tiếp'],
   [['R'], 'Dịch lại'],
+  [['S'], 'Lưu câu này, bấm lần nữa để bỏ'],
   [['1'], 'Mình dịch đúng'],
   [['2'], 'Mình dịch sai'],
   [['?'], 'Mở bảng này'],

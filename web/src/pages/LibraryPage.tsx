@@ -1,8 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { FRAME_BY_ID, FRAMES, PASSAGES } from '../content';
 import { dropOwn, ownTexts } from '../core/ownText';
 import { find, lesson, passageById, sentenceIds, session, startLesson, startSession } from '../core/plan';
 import { progress, USABLE_STEP } from '../core/progress';
+import { saved, savedIds } from '../core/saved';
 import { hush, say } from '../core/say';
 import { LEVEL_IDS, LEVELS, THEMES, type Level, type Passage, type Theme } from '../core/types';
 import { Choice, Said, Stars } from '../ui/bits';
@@ -11,8 +12,9 @@ import { LessonCards, LevelNote, Levels, OwnCard, Stand, Themes } from '../ui/Le
 import { FILTERS, lessonLevels, openLesson, passagesOf, useFilter, useLevel, useTheme, type Filter } from '../ui/lessonView';
 import { go } from '../ui/nav';
 import { toast } from '../ui/press';
+import { SaveButton } from '../ui/SaveButton';
 
-export default function LibraryPage({ tab }: { tab: 'bai' | 'mau' }) {
+export default function LibraryPage({ tab }: { tab: 'bai' | 'mau' | 'da-luu' }) {
   const p = progress.use();
   const own = ownTexts.use();
   const [level, pick] = useLevel();
@@ -32,23 +34,58 @@ export default function LibraryPage({ tab }: { tab: 'bai' | 'mau' }) {
     <main className="page">
       <header className="head">
         <h1>Kho bài</h1>
-        <Choice label="Xem" value={tab} options={[['bai', 'Bài'], ['mau', 'Mẫu câu']]} onPick={(v) => go(`#/${v}`)} />
+        <Choice label="Xem" value={tab} options={[['bai', 'Bài'], ['mau', 'Mẫu câu'], ['da-luu', 'Đã lưu']]} onPick={(v) => go(`#/${v}`)} />
       </header>
-      <Levels value={level} onPick={pick} of={tab === 'bai' ? lessonLevels(p) : frameLevels} />
-      <LevelNote level={level} />
-      {tab === 'bai' ? (
+      {tab === 'da-luu' ? <SavedTab /> : <><Levels value={level} onPick={pick} of={tab === 'bai' ? lessonLevels(p) : frameLevels} /><LevelNote level={level} /></>}
+      {tab === 'bai' && (
         <>
           <Themes value={theme} onPick={setTheme} />
           <Choice label="Lọc bài" value={filter} options={FILTERS} onPick={setFilter} />
           {list.length ? <LessonCards list={list} /> : <None filter={filter} level={level} theme={theme} pick={pick} />}
           {(mine.length > 0 || filter === 'all') && <><h2>Đoạn của bạn</h2><LessonCards list={mine}>{filter === 'all' && <OwnCard />}</LessonCards></>}
         </>
-      ) : (
+      )}
+      {tab === 'mau' && (
         <ul className="cards">
           {frames.map((f) => <li key={f.id}><a className="card" href={`#/mau/${f.id}`}><b lang="en">{f.en}</b><span>{f.vi}</span>{step(f.id) >= 0 && <small className={step(f.id) >= USABLE_STEP ? 'ok' : undefined}>{step(f.id) >= USABLE_STEP ? 'Dùng được' : 'Đang tập'}</small>}</a></li>)}
         </ul>
       )}
     </main>
+  );
+}
+
+const ROUND = 10;
+const SHOWN_FIRST = 12;
+/** What the learner kept: the sentences to translate again or just read, and the passages. */
+function SavedTab() {
+  const p = progress.use();
+  ownTexts.use();
+  const now = savedIds(saved.use());
+  // taken out by mistake, it is still here to be put back; the next visit does without it
+  const [first] = useState(now);
+  const [all, setAll] = useState(false);
+  const ids = [...now.filter((id) => !first.includes(id)), ...first];
+  const lessons = ids.flatMap((id) => (id.startsWith('p:') ? (passageById(id.slice(2)) ?? []) : []));
+  const sentences = ids.filter(find);
+  // the ones not seen for the longest time
+  const round = now.filter(find).sort((a, b) => (p.seen[a]?.at ?? 0) - (p.seen[b]?.at ?? 0)).slice(0, ROUND);
+  const start = () => {
+    startSession('Câu đã lưu', '#/da-luu', round);
+    go('#/dich');
+  };
+  if (!lessons.length && !sentences.length) return <div className="none"><p>Bạn chưa lưu gì. Dịch xong một câu, bấm <Icon name="save" size={18} /> cạnh câu đó để giữ lại. Muốn giữ cả bài thì mở bài đó, bấm “Lưu bài”.</p></div>;
+  return (
+    <div className={lessons.length && sentences.length ? 'two saved' : 'saved'}>
+      {sentences.length > 0 && (
+        <section>
+          <h2>Câu</h2>
+          {round.length > 0 && <div className="job-go"><button type="button" className="go" onClick={start}>Dịch lại {round.length} câu<Icon name="next" /></button></div>}
+          <Pairs ids={all ? sentences : sentences.slice(0, SHOWN_FIRST)} last />
+          {!all && sentences.length > SHOWN_FIRST && <div className="links"><button type="button" onClick={() => setAll(true)}>Xem cả {sentences.length} câu</button></div>}
+        </section>
+      )}
+      {lessons.length > 0 && <section className={sentences.length ? 'panel' : undefined}><h2>Bài</h2><ul className="rows">{lessons.map((x) => <li key={x.id}><a href={`#/bai/${x.id}`}><b>{x.title}</b><small className="stand"><Stand l={lesson(x, p)} /></small></a></li>)}</ul></section>}
+    </div>
   );
 }
 
@@ -98,6 +135,7 @@ export function PassagePage({ id }: { id: string }) {
               {l.state === 'done' && <button type="button" onClick={() => say(...x.sentences.map((s) => s.model)) || toast('Trình duyệt này không đọc được.')}><Icon name="say" size={18} />Nghe cả đoạn</button>}
               {l.state === 'done' && wrong.length > 0 && wrong.length < l.all && <button type="button" onClick={() => again(wrong)}>Chỉ dịch lại {wrong.length} câu sai</button>}
               {l.state === 'half' && <button type="button" onClick={() => again()}>Dịch lại từ đầu</button>}
+              <SaveButton id={`p:${x.id}`} words />
             </div>
           </div>
           {l.state === 'done' && <details><summary>{sentenceIds(x).some((s) => p.seen[s]?.said || p.seen[s]?.first) ? 'Xem lại bạn đã dịch gì' : 'Xem câu mẫu'}</summary><Pairs ids={sentenceIds(x)} last /></details>}
@@ -146,7 +184,7 @@ function Pairs({ ids, last }: { ids: readonly string[]; last?: boolean }) {
         const first = s?.first && s.first.said !== s.said ? s.first : undefined;
         return (
           <li key={id} className="pair">
-            <span>{vi}</span>
+            <div className="with-save"><span>{vi}</span><SaveButton id={id} /></div>
             {s?.said || first ? (
               <dl>
                 {first && <><dt>Lần đầu</dt><dd><Said of={first} /></dd></>}

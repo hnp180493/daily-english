@@ -32,6 +32,7 @@ describe('merging two copies', () => {
     settings: { level: ((i % 4) + 1) as 1, perDay: 4, fix: i % 2 > 0, at: i % 3 },
     own: [own(`a${i}`), own('b')],
     gone: i === 2 ? ['cua-ban-a1'] : [],
+    saved: { [S]: i % 2 ? { at: 5, off: true } : { at: 5 + (i >> 2) }, [`p:a${i % 3}`]: { at: i }, [F]: i > 2 ? { at: i, off: true } : { at: 3 } },
   }));
   it('is the same in any order, any number of times', () => {
     for (const a of docs) {

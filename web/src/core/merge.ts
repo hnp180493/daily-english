@@ -3,6 +3,7 @@
 import { cleanGone, cleanOwn, goneTexts, ownTexts } from './ownText';
 import { find, session } from './plan';
 import { cleanProgress, firstOf, LOG_MAX, progress, type Card, type First, type Progress, type Seen, type Try } from './progress';
+import { cleanSaved, saved, type Mark, type Saved } from './saved';
 import { settings, cleanSettings, type Settings } from './settings';
 import { isObject } from './store';
 import type { Passage } from './types';
@@ -13,15 +14,16 @@ export interface Doc {
   progress: Progress;
   own: Passage[];
   gone: string[];
+  saved: Saved;
 }
 /** The stored keys a document is made of. */
-export const DOC_KEYS: readonly string[] = ['settings', 'progress', 'own', 'own-gone'];
+export const DOC_KEYS: readonly string[] = ['settings', 'progress', 'own', 'own-gone', 'saved'];
 const GONE_MAX = 500;
 
 export function cleanDoc(raw: unknown): Doc {
   const r = isObject(raw) ? raw : {};
   const { level, perDay, fix, at } = cleanSettings(r.settings);
-  return { v: 1, settings: { level, perDay, fix, at }, progress: cleanProgress(r.progress), own: cleanOwn(r.own), gone: cleanGone(r.gone) };
+  return { v: 1, settings: { level, perDay, fix, at }, progress: cleanProgress(r.progress), own: cleanOwn(r.own), gone: cleanGone(r.gone), saved: cleanSaved(r.saved) };
 }
 export const emptyDoc = (): Doc => cleanDoc(null);
 
@@ -77,6 +79,10 @@ function mergeProgress(a: Progress, b: Progress): Progress {
   return out;
 }
 
+/** Kept or taken out: what was done last. At the same moment: kept. */
+const byMark: Order<Mark> = (a, b) => a.at - b.at || Number(!a.off) - Number(!b.off);
+const mergeSaved = (a: Saved, b: Saved): Saved => Object.fromEntries(union(a, b).map((id) => [id, a[id] && b[id] ? last(byMark, a[id], b[id]) : (a[id] ?? b[id])]));
+
 export function mergeDocs(a: Doc, b: Doc): Doc {
   // newest first, and the ids carry the time they were made
   const down = (x: string, y: string) => y.length - x.length || text(y, x);
@@ -90,6 +96,7 @@ export function mergeDocs(a: Doc, b: Doc): Doc {
     progress: mergeProgress(a.progress, b.progress),
     own: [...own.values()].sort((x, y) => down(x.id, y.id)),
     gone,
+    saved: mergeSaved(a.saved, b.saved),
   };
 }
 
@@ -99,13 +106,14 @@ export function docText(d: Doc): string {
   return JSON.stringify(sorted(d));
 }
 
-export const localDoc = (): Doc => cleanDoc({ settings: settings.get(), progress: progress.get(), own: ownTexts.get(), gone: goneTexts.get() });
+export const localDoc = (): Doc => cleanDoc({ settings: settings.get(), progress: progress.get(), own: ownTexts.get(), gone: goneTexts.get(), saved: saved.get() });
 /** Puts a document in this browser's place; the theme and the machine's own things stay. */
 export function applyDoc(d: Doc): void {
   settings.set({ ...settings.get(), ...d.settings });
   progress.set(d.progress);
   goneTexts.set(d.gone);
   ownTexts.set(d.own);
+  saved.set(d.saved);
   // a session on a text that is not here any more cannot go on
   const s = session.get();
   if (s?.items.some((id) => !find(id))) return void session.set(null);

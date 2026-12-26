@@ -2,7 +2,7 @@
 // It answers in small JSON objects with every part named, as in the old app, the sentence first, so the screen can show it while
 // the reasons are still being written. Nothing is believed blindly: what is no sentence of the learner's is not shown as one.
 import { aiStream } from './ai';
-import { answers, bare, byRows, countText, diffWords, gradeLocally, sameWords, shortened } from './grade';
+import { answers, bare, byRows, countText, diffWords, gather, gradeLocally, sameWords, shortened } from './grade';
 import { splitWords } from './normalize';
 import type { Found } from './plan';
 import { isTopic, TOPIC_IDS, TOPICS, type Grade, type Mistake, type Seg, type Sentence, type Topic } from './types';
@@ -25,7 +25,7 @@ When wrong, first the whole sentence put right, then one line per changed place,
 {"type": "...", "wrong": "...", "correct": "...", "why": "..."}
 
 - "sentence": the learner's sentence with only the wrong words changed. It keeps every word of the learner that is fine, changes as little as possible, and must itself be right. Never add a word the sentence is right without, such as yet, just or already.
-- "wrong": the learner's words, exactly as typed; "" when a word was missing. "correct": what stands there in "sentence"; "" when a word must go. One mistake that changes two places is one line, with the words between them: "do we eat" and "are we eating". Never two lines about the same words, never a line about words you did not change, capital letters or punctuation.
+- "wrong": the learner's words, exactly as typed; "" when a word was missing. "correct": what stands there in "sentence"; "" when a word must go. One mistake that changes two places is one line, with the words between them: "do we eat" and "are we eating". Every word you changed belongs to one of these lines. Never two lines about the same words, never a line about words you did not change, capital letters or punctuation.
 - "type": ${TOPIC_IDS.map((t) => `${t} = ${TOPICS[t].label}`).join('; ')}.
   "thieu-y" only when a whole idea of the Vietnamese sentence is missing. A missing small word such as *to*, *the*, *at* is dang-tu, mao-tu or gioi-tu.
 - "why" is never empty and teaches the REASON in one or two short, friendly Vietnamese sentences (at most 35 words): what the learner's words really say to an American, or the rule behind the fix. The screen already shows the wrong and the right words side by side, so a "why" that only says "X không đúng, nên dùng Y" is useless and not allowed. English words stand between *stars*, never between quotes. No grammar jargon beyond: danh từ, động từ, tính từ, quá khứ, hiện tại, cột ba, số nhiều. No dashes, no praise. *We are eating out tonight* is a plan for later (chuyện đã định), never "hành động đang xảy ra".
@@ -108,8 +108,9 @@ export function fromAi(typed: string, a: Answer, live = false): Grade {
   corrected = asked(typed, corrected, mistakes);
   if (sameWords(typed, corrected)) return ok;
   const meaning = mistakes.some((m) => m.topic === 'sai-nghia' || m.topic === 'thieu-y');
-  const rows = mistakes.length ? byRows(typed, corrected, mistakes.map((m) => ({ wrong: m.wrong ?? '', right: m.right ?? '' }))) : null;
-  const segs = diffWords(typed, corrected);
+  const said = mistakes.map((m) => ({ wrong: m.wrong ?? '', right: m.right ?? '' }));
+  const rows = mistakes.length ? byRows(typed, corrected, said) : null;
+  const segs = gather(diffWords(typed, corrected), said);
   const more = segs.filter((s) => 'wrong' in s).length > mistakes.length;
   const marks = rows ? { segs: rows.segs, mistakes: rows.order.map((k) => mistakes[k]), paired: true } : { segs: more ? oneVerb(segs) : segs, mistakes };
   return { verdict: 'bad', head: `${meaning ? 'Chưa đúng ý' : 'Đúng ý'}, ${countText(Math.max(1, mistakes.length)).toLowerCase()}`, ...marks };

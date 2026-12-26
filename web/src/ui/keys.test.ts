@@ -13,7 +13,7 @@ describe('the keys of the translation screen', () => {
     }
   });
   it('a letter, a number or "?" typed in the answer stays a letter', () => {
-    for (const [code, key, name] of [['KeyR', 'r', 'again'], ['Digit1', '1', 'right'], ['Numpad2', '2', 'wrong'], ['Enter', 'Enter', 'go']] as const) {
+    for (const [code, key, name] of [['KeyR', 'r', 'again'], ['KeyS', 's', 'save'], ['Digit1', '1', 'right'], ['Numpad2', '2', 'wrong'], ['Enter', 'Enter', 'go']] as const) {
       expect(keyOf(press(code, { key }), true)).toBeUndefined();
       expect(keyOf(press(code, { key }), false)).toBe(name);
     }

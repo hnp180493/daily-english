@@ -15,6 +15,7 @@ import { useKeys, type KeyName } from '../ui/keys';
 import { KeysHelp } from '../ui/KeysHelp';
 import { openLesson, passagesOf } from '../ui/lessonView';
 import { PassageText } from '../ui/PassageText';
+import { SaveButton } from '../ui/SaveButton';
 import { moved, toast, tooSoon } from '../ui/press';
 
 export default function SessionPage() {
@@ -338,7 +339,7 @@ function One({ s, f }: { s: Session; f: Found }) {
     mid = <>{head(grade.head, grade.sub)}{near ? <Marked segs={grade.segs} /> : <p className="fix" lang="en">{typed}</p>}{first && last && first.mistakes.length > 0 && <Points grade={first} />}<Sample label="Câu mẫu" sentence={q.model} frame={f.frame} note /><div className="links"><button type="button" data-key="listen" onClick={() => speak(q.model)}><Icon name="say" size={18} />Nghe câu mẫu<kbd aria-hidden="true">Ctrl Space</kbd></button></div></>;
     dock = <>{key('Mình dịch đúng', () => judge(true), 'right')}{key('Mình dịch sai', () => judge(false, near ? fixed : undefined), 'wrong')}</>;
   }
-  return screen(<><h1 className="asked">{q.vi}</h1>{mid}</>, dock);
+  return screen(<><div className="with-save"><h1 className="asked">{q.vi}</h1><SaveButton id={f.id} hot /></div>{mid}</>, dock);
 }
 
 function End({ s }: { s: Session }) {
@@ -376,7 +377,7 @@ function End({ s }: { s: Session }) {
           <div className="job-go"><a className="go" ref={button} href={s.back} onClick={() => session.set(null)}>Xong</a>{then && <button type="button" className="key" onClick={() => { session.set(null); openLesson(then); }}>Bài tiếp: <span className="cut">{then.title}</span></button>}</div>
           {rows.length > 0 && <ul className="rows gap">{rows.map((r) => <li key={r.id}><b>{r.vi}</b>{r.e.said && <Said of={r.e} />}<small>{r.why}</small></li>)}</ul>}
         </section>
-        {passages.length > 0 && <section className="panel">{passages.map((x) => <div key={x.id}><h2>{x.title}</h2><PassageText passage={x} english={inEnglish(s, x, p.seen)} now={() => false} /></div>)}</section>}
+        {passages.length > 0 && <section className="panel">{passages.map((x) => <div key={x.id}><div className="with-save"><h2>{x.title}</h2><SaveButton id={`p:${x.id}`} /></div><PassageText passage={x} english={inEnglish(s, x, p.seen)} now={() => false} /></div>)}</section>}
       </div>
     </main>
   );

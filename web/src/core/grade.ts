@@ -141,6 +141,42 @@ export function byRows(typed: string, right: string, rows: readonly { wrong: str
   }
   return { segs, order };
 }
+/**
+ * When the corrections do not explain every change: those that have their place in the marked sentence are one place each
+ * ("two version" → "the two versions"), not one for every word in them. The other changes stay as they are.
+ */
+export function gather(segs: readonly Seg[], rows: readonly { wrong: string; right: string }[]): Seg[] {
+  interface Word { a: string; b: string; same: boolean; row: number }
+  const all = segs.flatMap((s): Word[] => ('same' in s ? splitWords(s.same).map((w) => ({ a: w, b: w, same: true, row: -1 })) : [...splitWords(s.wrong).map((w) => ({ a: w, b: '', same: false, row: -1 })), ...splitWords(s.right).map((w) => ({ a: '', b: w, same: false, row: -1 }))]));
+  const plain = (list: readonly string[]) => list.map(bare).filter(Boolean).join(' ');
+  rows.forEach((x, n) => {
+    const [w, c] = [plain(splitWords(tidy(x.wrong))), plain(splitWords(tidy(x.right)))];
+    if (w === c) return;
+    for (let i = 0; i < all.length; i++) {
+      // it begins and ends with a change: words it repeats beside them are not struck out
+      for (let k = i; k < all.length && all[k].row < 0; k++) {
+        const part = all.slice(i, k + 1);
+        if (plain(part.map((y) => y.a)) !== w || plain(part.map((y) => y.b)) !== c) continue;
+        let [from, to] = [i, k];
+        while (all[from].same) from++;
+        while (all[to].same) to--;
+        for (let y = from; y <= to; y++) all[y].row = n;
+        return;
+      }
+    }
+  });
+  const out: Seg[] = [];
+  const text = (list: readonly string[]) => list.filter(Boolean).join(' ');
+  for (let i = 0; i < all.length; ) {
+    const kind = (x: Word) => (x.row >= 0 ? x.row : x.same ? -1 : -2);
+    let k = i;
+    while (k < all.length && kind(all[k]) === kind(all[i])) k++;
+    const part = all.slice(i, k);
+    out.push(kind(all[i]) === -1 ? { same: text(part.map((x) => x.b)) } : { wrong: text(part.map((x) => x.a)), right: text(part.map((x) => x.b)) });
+    i = k;
+  }
+  return out;
+}
 /** Words at either end of a correction that were right already are not struck out: "If we borrowed" only lacks "had". */
 function trimmed(segs: Seg[]): Seg[] {
   return join(segs.flatMap((s): Seg[] => {

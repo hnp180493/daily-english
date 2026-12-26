@@ -1,8 +1,8 @@
 // Slips of the first weeks that a learner met: each one stays fixed.
 import { expect, test } from 'vitest';
-import { headOf, points } from './explain';
+import { headOf, kept, points } from './explain';
 import { fromAi, readAnswer } from './aiGrade';
-import { byRows, diffWords, gradeLocally, rightText, shortened } from './grade';
+import { byRows, diffWords, gather, gradeLocally, rightText, shortened } from './grade';
 import { applyDoc, cleanDoc, emptyDoc, mergeDocs } from './merge';
 import { cutSentences } from './ownText';
 import { dayPlan, find, session, startSession } from './plan';
@@ -103,6 +103,29 @@ test('what an AI changes in two places for one reason is one place, and a "yet" 
   // two mistakes stay two
   const two = fromAi('Do you see him tomorrow at work?', { right: false, corrected: 'Will you meet him tomorrow at work?', mistakes: [{ topic: 'tuong-lai', why: 'Ngày mai thì dùng *will*.' }] });
   expect(points(two).points).toHaveLength(2);
+});
+test('a sentence the AI wrote half anew: a place for each mistake it speaks of, not for each word', () => {
+  const typed = 'not care about the skin but two version of Snape make people think different when see Harry, funny right?';
+  const corrected = "It's not about skin color, but the two versions of Snape make people think differently when they see Harry, which is funny.";
+  const m = (topic: string, wrong: string, right: string) => ({ topic, wrong, right, why: `Vì sao *${right}*.` });
+  const all = [m('sai-nghia', 'not care about the skin', "It's not about skin color"), m('so-nhieu', 'two version', 'the two versions'), m('tu-loai', 'think different', 'think differently'), m('thieu-chu', 'when see', 'when they see'), m('dung-tu', 'funny right?', 'which is funny.')];
+  // every change has its reason
+  expect(headOf(fromAi(typed, { right: false, corrected, mistakes: all }))).toBe('Chưa đúng ý, sai 5 chỗ');
+  // the last two are missing
+  const g = fromAi(typed, { right: false, corrected, mistakes: all.slice(0, 3) });
+  expect(rightText(g.segs)).toBe(corrected);
+  expect(points(g).points.map((p) => [p.wrong, p.right, p.reasons.length])).toEqual([
+    ['not care about the skin', "It's not about skin color", 1], ['two version', 'the two versions', 1], ['different', 'differently', 1], ['', 'they', 0], ['', 'which is', 0], ['right', '', 0],
+  ]);
+  expect(headOf(g)).toBe('Chưa đúng ý, sai nhiều chỗ');
+  // "about", "skin", "two" and the like are the learner's own, and right
+  expect(kept(g)).toEqual({ kept: 14, all: 19 });
+  // few of them: they can be counted
+  expect(headOf(fromAi('I go home and sleep', { right: false, corrected: 'I went home and slept', mistakes: [m('qua-khu', 'go', 'went')] }))).toBe('Đúng ý, sai 2 chỗ');
+});
+test('corrections without a place in the sentence change nothing in the marks', () => {
+  const d = diffWords('He told to me go to home', 'He told me to go home');
+  for (const rows of [[], [row('eat', 'ate')], [row('me', 'me')], [row('', '')]]) expect(gather(d, rows)).toEqual(d);
 });
 test('"Tự sửa" turned off stays off beside a tab from before it existed, and the later choice wins', () => {
   const off = cleanDoc({ settings: { level: 2, perDay: 4, fix: false, at: 5 } });

@@ -13,6 +13,7 @@ import { Shell } from './ui/Shell';
 function Page({ route: [name, id] }: { route: string[] }) {
   if (name === 'bai') return id ? <PassagePage id={id} /> : <LibraryPage tab="bai" />;
   if (name === 'mau') return id ? <FramePage id={id} /> : <LibraryPage tab="mau" />;
+  if (name === 'da-luu') return <LibraryPage tab="da-luu" />;
   if (name === 'cua-ban') return <OwnTextPage />;
   if (name === 'on-tap') return <ReviewPage />;
   if (name === 'tien-do') return <ProgressPage />;
@@ -23,7 +24,7 @@ function Page({ route: [name, id] }: { route: string[] }) {
 export default function App() {
   const route = useRoute();
   const path = route.join('/');
-  const here = route[0] === 'mau' || route[0] === 'cua-ban' ? 'bai' : (route[0] ?? '');
+  const here = ['mau', 'da-luu', 'cua-ban'].includes(route[0]) ? 'bai' : (route[0] ?? '');
   // (scrollTo returns a promise in new browsers, which an effect must not return)
   useEffect(() => {
     window.scrollTo(0, 0);

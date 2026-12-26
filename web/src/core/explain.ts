@@ -40,10 +40,15 @@ export function points(g: Pick<Grade, 'segs' | 'mistakes' | 'paired'>): { points
   return { points: list, rest: list.length ? rest.filter(about) : rest };
 }
 
-/** "Đúng ý, sai 3 chỗ" with the number of places marked in the sentence, so what is said and what is seen agree. */
+const MANY = 5;
+/**
+ * "Đúng ý, sai 3 chỗ" with the number of places marked in the sentence, so what is said and what is seen agree. Many of them, and
+ * not every one with a reason: the AI wrote part of the sentence anew, and its changes are not so many mistakes.
+ */
 export function headOf(g: Pick<Grade, 'head' | 'segs' | 'mistakes' | 'paired'>): string {
-  const n = points(g).points.length;
-  return n && /^(Đúng ý|Chưa đúng ý), sai \d+ chỗ$/.test(g.head) ? g.head.replace(/\d+/, String(n)) : g.head;
+  const list = points(g).points;
+  if (!list.length || !/^(Đúng ý|Chưa đúng ý), sai \d+ chỗ$/.test(g.head)) return g.head;
+  return g.head.replace(/\d+/, list.length >= MANY && list.some((p) => !p.reasons.length) ? 'nhiều' : String(list.length));
 }
 
 /** A place to put right, told without what belongs there. */
@@ -73,10 +78,15 @@ export function spots(g: Pick<Grade, 'segs' | 'mistakes' | 'paired'>): Spot[] {
 }
 
 const FIX_MOST = 3;
-/** How much of what was typed can stay as it is, in words. */
+/** How much of what was typed can stay, in words: also a word that a correction has again ("two version" → "the two versions"). */
 export function kept(g: Pick<Grade, 'segs'>): { kept: number; all: number } {
-  const count = (t: string) => t.split(/\s+/).filter(Boolean).length;
-  return g.segs.reduce((n, s) => ('same' in s ? { kept: n.kept + count(s.same), all: n.all + count(s.same) } : { ...n, all: n.all + count(s.wrong) }), { kept: 0, all: 0 });
+  const list = (t: string) => t.split(/\s+/).filter(Boolean).map(bare);
+  return g.segs.reduce((n, s) => {
+    const mine = list('same' in s ? s.same : s.wrong);
+    const there = list('same' in s ? '' : s.right);
+    const again = mine.filter((w) => there.includes(w) && there.splice(there.indexOf(w), 1)).length;
+    return { kept: n.kept + ('same' in s ? mine.length : again), all: n.all + mine.length };
+  }, { kept: 0, all: 0 });
 }
 /** Where the first of the places is in what was typed: behind the wrong word, or where the missing one goes. */
 export function caretOf(typed: string, segs: readonly Seg[]): number {
