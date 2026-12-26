@@ -61,7 +61,7 @@ const MANY = 5;
  */
 export function headOf(g: Pick<Grade, 'head' | 'segs' | 'mistakes' | 'paired'>): string {
   const list = points(g).points;
-  if (!list.length || !/^(Đúng ý|Chưa đúng ý), sai \d+ chỗ$/.test(g.head)) return g.head;
+  if (!list.length || !/^(Đúng ý, sai|Chưa đúng ý, sai|Sai) \d+ chỗ$/.test(g.head)) return g.head;
   return g.head.replace(/\d+/, list.length >= MANY && list.some((p) => !p.reasons.length) ? 'nhiều' : String(list.length));
 }
 

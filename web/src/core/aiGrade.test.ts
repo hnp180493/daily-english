@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Found } from './plan';
+import { PASSAGES } from '../content';
 
 const said = vi.hoisted(() => ({ text: '', breakAfter: 0 }));
 vi.mock('./ai', () => ({
@@ -60,6 +61,48 @@ it('finds the sentence whatever a model writes around it, and strikes out only w
     expect(g.mistakes.map((m) => m.right), text).toEqual(['woke up']);
     for (const p of parts) expect(p, text).toContain('It was almost eight when');
   }
+});
+it('explains a mistake the app knows with the reason of the app', async () => {
+  const sentence = { ...late.sentence, slips: [{ wrong: 'wake up', right: 'woke up', topic: 'qua-khu' as const, why: 'Lời của app: *woke up*.' }] };
+  said.text = '{"right": false, "sentence": "It was nearly eight when I woke up."}\n{"type": "thieu-y", "wrong": "wake up", "correct": "woke up", "why": "Câu này cần rõ hơn."}\n{"type": "dung-tu", "wrong": "near", "correct": "nearly", "why": "Gần là *nearly*."}';
+  const g = await gradeWithAi({ ...late, sentence } as Found, 'It was near eight when I wake up');
+  expect(g.mistakes.map((m) => [m.topic, m.why])).toEqual([['dung-tu', 'Gần là *nearly*.'], ['qua-khu', 'Lời của app: *woke up*.']]);
+  // and it does not become right because the AI says so of a sentence of its own, without the mistake
+  said.text = '{"sentence": "It was nearly eight when I woke up.", "was_wrong": []}';
+  expect(await gradeWithAi({ ...late, sentence } as Found, 'It was near eight when I wake up')).toMatchObject({ verdict: 'bad', head: 'Có ít nhất 1 chỗ sai' });
+});
+it('lets good English be right when it only looks like a known mistake', async () => {
+  const at = (id: string) => ({ sentence: PASSAGES.find((p) => p.id === id.split(':')[0])!.sentences[Number(id.split(':')[1])] }) as Found;
+  for (const [id, t] of [['di-an-cuoi:5', "I'm thinking of asking my brother to lend me one."], ['cho-muon-tien:0', 'A friend borrowed five million dong from me back in March.'], ['con-khong-an:3', 'I told my mom, "Please don\'t give her snacks before meals."']]) {
+    said.text = JSON.stringify({ sentence: t, was_wrong: [] });
+    expect(await gradeWithAi(at(id), t), t).toMatchObject({ verdict: 'ok', head: 'Đúng' });
+  }
+  said.text = JSON.stringify({ sentence: 'I told my mom, "Please do not give her snacks before meals."', was_wrong: [] });
+  expect((await gradeWithAi(at('con-khong-an:3'), 'I told my mom, "Please don\'t give her snacks before meals."')).verdict).toBe('ok');
+  // word-for-word Vietnamese is never good, whoever says so
+  said.text = '{"sentence": "how about goint out for bun bo? long time no eat yet", "was_wrong": []}';
+  expect((await gradeWithAi(at('com-toi:1'), 'how about goint out for bun bo? long time no eat yet')).verdict).toBe('bad');
+});
+it('reads what is said of the learner, not of the sentence the AI wrote, and waits for it', async () => {
+  const row = '{"type": "dung-tu", "wrong": "wake up", "correct": "woke up", "why": "Chuyện đã qua (qua-khu): *woke up*."}';
+  said.text = `{"sentence": "${RIGHT}", "was_wrong": ["wake up"]}\n${row}`;
+  const parts: string[] = [];
+  const g = await gradeWithAi(late, TYPED, undefined, (p) => parts.push(p.verdict));
+  expect([g.verdict, g.mistakes[0].why]).toEqual(['bad', 'Chuyện đã qua: *woke up*.']);
+  expect(parts[0]).toBe('bad');
+  // said another way, and right all the same: nothing is struck out, not even for a moment
+  said.text = '{"sentence": "It was almost eight when I got up.", "was_wrong": []}';
+  parts.length = 0;
+  expect((await gradeWithAi(late, TYPED, undefined, (p) => parts.push(p.verdict))).verdict).toBe('ok');
+  expect(parts).toEqual([]);
+  // nothing wrong, it says, and writes it all anew: the learner is asked to compare
+  said.text = '{"sentence": "I got up, and by that time it was nearly eight o\'clock.", "was_wrong": []}';
+  expect((await gradeWithAi(late, 'By eight almost I wake')).verdict).toBe('unsure');
+  said.text = `{"sentence": "${RIGHT}", "was_wrong": []}\n${row}`;
+  expect((await gradeWithAi(late, TYPED)).verdict).toBe('bad');
+  // a reason in English is not shown, the correction is
+  said.text = `{"sentence": "${RIGHT}", "was_wrong": ["wake"]}\n{"type": "qua-khu", "wrong": "wake", "correct": "woke", "why": "The Vietnamese sentence is about the past, 'dậy rồi', so English needs *woke*."}`;
+  expect(await gradeWithAi(late, TYPED)).toMatchObject({ verdict: 'bad', mistakes: [], head: 'Sai 1 chỗ' });
 });
 it('never strikes out the whole sentence for something that is no sentence', async () => {
   // wrong, it says, and leaves the sentence as it was (a free model on 2026-12-25, about a right one)

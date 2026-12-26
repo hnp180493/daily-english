@@ -1,7 +1,7 @@
 // Slips of the first weeks that a learner met: each one stays fixed.
 import { expect, test } from 'vitest';
-import { fixable, headOf, points, usable } from './explain';
-import { fromAi, readAnswer } from './aiGrade';
+import { fixable, headOf, points, spots, usable } from './explain';
+import { fromAi, gradeRequest, readAnswer } from './aiGrade';
 import { byRows, diffWords, gather, gradeLocally, rightText, shortened } from './grade';
 import { applyDoc, cleanDoc, emptyDoc, mergeDocs } from './merge';
 import { cutSentences } from './ownText';
@@ -123,6 +123,101 @@ test('a sentence the AI wrote half anew: a place for each mistake it speaks of, 
   expect(headOf(fromAi('I go home and sleep', { right: false, corrected: 'I went home and slept', mistakes: [m('qua-khu', 'go', 'went')] }))).toBe('Đúng ý, sai 2 chỗ');
 });
 const m = (topic: string, wrong: string, right: string, why = `Vì sao *${right || wrong}*.`) => ({ topic, wrong, right, why });
+const pho = () => find('s:com-toi:1')!;
+test('"long time no eat" is no missing idea, and "How about bun bo?" is right', () => {
+  const s = pho().sentence;
+  const g = gradeLocally(s, 'how about bun bo, long time no eat');
+  expect(g).toMatchObject({ verdict: 'bad', sure: true, head: 'Đúng ý, sai 1 chỗ' });
+  expect(spots(g)).toEqual([{ wrong: 'long time no eat', after: 'bo', topic: 'tung-chu' }]);
+  expect(gradeLocally(s, "How about bun bo? We haven't had it in a while.").verdict).toBe('ok');
+  // the AI is told what the app knows, in the words it answers with
+  const asked = gradeRequest(pho(), 'how about goint out for bun bo? long time no eat yet');
+  expect(asked).toMatch(/Known mistakes:\n\{"type":"tung-chu","wrong":"long time no eat yet"/);
+  expect(gradeRequest(pho(), 'how about bun bo? We not eat it in a while')).toContain('Another accepted answer: How about bún bò? ');
+});
+test('good English met in the review of 2026-12-26 is right, and the mistakes beside it are put right in good sentences', () => {
+  for (const [id, t] of [
+    ['com-toi:1', "How about going out for bun bo? It's been a while."], ['com-toi:1', "Let's go eat bun bo. It's been a while since we had it."], ['com-toi:0', 'Are you hungry? What do you want for dinner?'],
+    ['coi-phim-gi:1', "How about a horror movie? It's been a while since we watched one."], ['coi-phim-gi:6', "Yes, I've already watched it with Trinh. What time is it now?"], ['ru-di-choi:2', 'I have work on Saturday. How about Sunday?'],
+    ['di-an-cuoi:2', 'I tried on my suit, and it looks too small now.'], ['ai-do-rac:3', "I took it out yesterday. Today's your turn."],
+  ]) expect(say(id, t).verdict, t).toBe('ok');
+  for (const [id, t, put] of [
+    ['com-toi:1', "How about bun bo? It's been a long time we didn't eat it.", "How about bun bo? We haven't had it in a while."], ['com-toi:1', 'How about bun bo? For a long time we don\'t eat it.', "How about bun bo? We haven't had it in a while."],
+    ['com-toi:1', 'How about bun bo? Long time no eat bun bo.', "How about bun bo? We haven't had it in a while."], ['com-toi:1', 'How about bun bo? I long time no eat it', "How about bun bo? We haven't had it in a while"],
+    ['coi-phim-gi:1', "How about a horror movie? It's been a long time we didn't watch it.", "How about a horror movie? We haven't watched one in a while."],
+    ['quen-ba-lo:6', "I tried to give him two hundred but he wouldn't take it.", "I tried to give him two hundred thousand but he wouldn't take it."], ['cho-sua:2', 'It look like nobody was home. The house was dark.', 'It looked like nobody was home. The house was dark.'],
+    ['ru-di-choi:2', 'I have go to work on Saturday. How about Sunday?', 'I have to work on Saturday. How about Sunday?'],
+  ]) {
+    const g = say(id, t);
+    expect([g.verdict, rightText(g.segs)], t).toEqual(['bad', put]);
+  }
+  expect(say('quen-ba-lo:6', "I tried to give him two hundred but he wouldn't take it.").head).toBe('Chưa đúng ý, sai 1 chỗ');
+});
+test('a known opener does not swallow what the learner wrote behind it, nor what is missing', () => {
+  const read = (id: string, typed: string, put: string) => {
+    const a = readAnswer(JSON.stringify({ sentence: put, was_wrong: ['x'] }), true, typed, find(`s:${id}`)!.sentence)!;
+    return a.right ? 'right' : a.corrected;
+  };
+  for (const [id, typed, put] of [
+    ['com-toi:2', "No, I very tired. I don't want to go out.", "No, I'm very tired. I don't want to go out."],
+    ['tra-gia:6', 'Yes, you choose for me ripe mango. We eat them tonight.', "Yes, please choose ripe mangoes for me. We're eating them tonight."],
+    ['goi-pho:7', 'No, I am full. Could you bring me some more lime?', "No, I'm full. Could you bring me some more lime?"],
+    ['com-toi:2', 'No. I just want to stay home.', "No, I'm too tired. I just want to stay home."],
+    ['giao-com-tre:6', 'I texted him. He said there was a traffic jam.', 'I texted him, and he apologized. He said there was a traffic jam.'],
+    ['com-toi:4', "We're out of eggs. Can you go buy some eggs for help me?", "We're out of eggs. Can you go buy some eggs for me?"],
+  ]) expect(read(id, typed, put), typed).toBe(put);
+});
+test('a true reason stays when its correction is worded another way than the sentence', () => {
+  const g = (typed: string, corrected: string, ...rows: string[][]) => fromAi(typed, { right: false, corrected, mistakes: rows.map(([topic, wrong, right, why]) => ({ topic, wrong, right, why })) });
+  expect(g('My sister is higher than me', 'My sister is taller than me', ['dung-tu', 'higher', 'more tall', 'Người cao thì dùng *tall*.']).mistakes).toHaveLength(1);
+  expect(g('It took half hour.', 'It took half an hour.', ['mao-tu', 'half hour', 'a half hour', 'Nửa tiếng là *half an hour*.']).mistakes).toHaveLength(1);
+  expect(g('My brother borrowed me his glasses and I could see every words', 'My brother lent me his glasses and I could see every word', ['dung-tu', 'borrowed', 'let me borrow', 'Cho mượn là *lend*.'], ['so-nhieu', 'every words', 'every word', '*Every* đi với số ít.']).mistakes).toHaveLength(2);
+  expect(g('I am boring at work today', 'I am bored at work today', ['dung-tu', 'boring', 'bored', 'Mình thấy chán là *bored*.'], ['sai-nghia', 'I am boring', 'I feel bored', '*Boring* là mình làm người khác chán.']).head).toBe('Chưa đúng ý, sai 1 chỗ');
+});
+test('a sentence that stands so in an accepted answer is not struck out by the AI', () => {
+  const s = pho().sentence;
+  const put = 'How about going out for bún bò? We haven\'t had it in a while.';
+  const read = (typed: string, sentence = put) => readAnswer(`{"right": false, "sentence": ${JSON.stringify(sentence)}}\n{"type": "thieu-y", "wrong": "", "correct": "going out for", "why": "Thiếu *going out for*."}\n{"type": "thieu-y", "wrong": "it is long no have", "correct": "We haven't had it in a while", "why": "Nói vầy mới rõ."}`, true, typed, s)!;
+  const typed = 'how about bun bo, it is long no have';
+  const a = read(typed);
+  expect(a.corrected).toBe("How about bún bò? We haven't had it in a while.");
+  const g = fromAi(typed, a);
+  // the reason for what was taken back is gone, and words that stand there are not a missing idea
+  expect(spots(g)).toEqual([{ wrong: 'it is long no have', after: 'bò', topic: 'dung-tu' }]);
+  expect(headOf(g)).toBe('Sai 1 chỗ');
+  // the second one, and nothing else changed
+  expect(read('How about go for bun bo? We haven\'t had it in ages.').corrected).toBe("How about going out for bún bò? We haven't had it in ages.");
+  expect(read('How about bun bo? We have not had it, in a very long time.', put.replace('in a while', 'in a very long time'))).toMatchObject({ right: true });
+  // "Mrs." and "7 p.m." end no sentence
+  const mrs = { ...s, model: 'Mrs. Lan came at 7 p.m. and left.', also: [] };
+  expect(readAnswer('{"right": false, "sentence": "Mrs. Lan came at 7 p.m. and left early."}', true, 'Mrs. Lan come at 7 p.m. and left early', mrs)!.corrected).toBe('Mrs. Lan came at 7 p.m. and left early.');
+  // "Nah," begins an accepted answer, and is not the whole of the learner's first sentence
+  const tired = find('s:com-toi:2')!.sentence;
+  expect(readAnswer('{"sentence": "Nah, I\'m exhausted. I don\'t feel like going out anymore.", "was_wrong": ["leaving the house"]}', true, "Nah, I'm exhausted. I don't feel like leaving the house anymore.", tired)!.corrected).toBe("Nah, I'm exhausted. I don't feel like going out anymore.");
+  // not known: the AI decides
+  expect(read('Eat bun bo? It is long no have.').corrected).toBe(put);
+  expect(read(typed, 'How about going out for bún bò since we haven\'t had it in a while?').corrected).toContain('going out for');
+});
+test('a reason for a change that is not there is not shown', () => {
+  const typed = 'how about goint out for bun bo?';
+  const corrected = 'How about going out for bún bò?';
+  const why = (...mistakes: ReturnType<typeof m>[]) => fromAi(typed, { right: false, corrected, mistakes }).mistakes.map((x) => [x.topic, x.right]);
+  const spelt = m('dang-tu', 'goint', 'going', '*Goint* là sai chính tả, đúng phải là *going*.');
+  for (const bad of [m('gioi-tu', '', 'to'), m('gioi-tu', 'goint out', 'going out to'), m('gioi-tu', 'for', ''), m('dang-tu', 'goint', 'going', 'Lại nữa.')]) expect(why(spelt, bad), bad.right).toEqual([['chinh-ta', 'going']]);
+  // written carelessly, but the only one about this place
+  expect(why(m('dang-tu', 'goint', 'going / to go'))).toEqual([['dang-tu', 'going / to go']]);
+  // the same small word twice, in two places
+  const two = fromAi('He told to me go to home', { right: false, corrected: 'He told me to go home', mistakes: [m('gioi-tu', 'to', ''), m('gioi-tu', '', 'to'), m('gioi-tu', 'to', '')] });
+  expect(two.mistakes).toHaveLength(3);
+  // only a space: nothing is marked, and the reason stays
+  expect(fromAi('She calls everyday', { right: false, corrected: 'She calls every day', mistakes: [m('chinh-ta', 'everyday', 'every day')] }).mistakes).toHaveLength(1);
+  // one small word, or two of them, is no missing idea
+  for (const [t, right, word] of [['It looks the owners are away', 'It looks like the owners are away', 'like'], ['Pay me end of the month', 'Pay me at the end of the month', 'at the'], ['I not know him', 'I do not know him', 'do']]) expect(fromAi(t, { right: false, corrected: right, mistakes: [m('thieu-y', '', word)] }).head, t).toBe('Đúng ý, sai 1 chỗ');
+  // left out for real, by whatever name
+  expect(fromAi('I overslept', { right: false, corrected: 'I overslept because I forgot to set my alarm', mistakes: [m('dung-tu', 'đặt báo thức', 'set my alarm')] }).mistakes).toEqual([expect.objectContaining({ topic: 'thieu-y' })]);
+  expect(fromAi('I overslept', { right: false, corrected: 'I overslept because I forgot to set my alarm', mistakes: [m('dung-tu', '', 'because I forgot to set my alarm')] }).mistakes[0].topic).toBe('thieu-y');
+  expect(fromAi('I ate at home', { right: false, corrected: 'I ate at home with my mom', mistakes: [m('thieu-y', '', 'with my mom')] })).toMatchObject({ head: 'Chưa đúng ý, sai 1 chỗ', mistakes: [{ topic: 'thieu-y' }] });
+});
 test('a correction never cuts a change in two, and a line about the whole sentence does not swallow the others', () => {
   const cut = fromAi('Yesterday he go to home late and eat alone', { right: false, corrected: 'Yesterday he went home late and ate alone', mistakes: [m('qua-khu', 'go', 'went'), m('gioi-tu', 'to', '')] });
   expect(points(cut).points.map((p) => [p.wrong, p.right, p.reasons.length])).toEqual([['go to', 'went', 2], ['eat', 'ate', 0]]);

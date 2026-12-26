@@ -58,7 +58,7 @@ function join(raw: Seg[]): Seg[] {
 
 /** What changed between the learner's sentence and a right one, word by word. */
 /** "tonight,I" and "yet ?" as anybody else would write them. */
-const tidy = (s: string): string => s.replace(/\s+([.,!?;:]+)(?=\s|$)/g, '$1').replace(/([a-z][,!?;])(?=[a-z])/gi, '$1 ');
+export const tidy = (s: string): string => s.replace(/\s+([.,!?;:]+)(?=\s|$)/g, '$1').replace(/([a-z][,!?;])(?=[a-z])/gi, '$1 ');
 /** "o clock", "part time": only the space is different. */
 const oneWord = (a: string, b: string): boolean => /\s/.test(a) !== /\s/.test(b) && a.toLowerCase().replace(/[^a-z0-9]/g, '') === b.toLowerCase().replace(/[^a-z0-9]/g, '');
 export function diffWords(typed: string, right: string): Seg[] {
@@ -336,7 +336,7 @@ export function gradeLocally(s: Gradable, text: string): Grade & { sure: boolean
     const n = known.mistakes.length;
     return {
       verdict: 'bad',
-      head: known.whole ? `Đúng ý, ${countText(n).toLowerCase()}` : `Có ít nhất ${n} chỗ sai`,
+      head: known.whole ? `${known.mistakes.some((m) => m.topic === 'sai-nghia' || m.topic === 'thieu-y') ? 'Chưa đúng ý' : 'Đúng ý'}, ${countText(n).toLowerCase()}` : `Có ít nhất ${n} chỗ sai`,
       ...(known.whole ? {} : { sub: 'Phần còn lại app chưa chắc. Bạn so thêm với câu mẫu nha.' }),
       segs: trimmed(known.segs),
       mistakes: known.mistakes,
