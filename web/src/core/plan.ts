@@ -121,6 +121,21 @@ export function dayPlan(level: Level, perDay: number, p: Progress, day: Day = da
   return { review, fresh, short: frames.map((f) => drillOf(f, p)), passage: fresh.length ? passage : null };
 }
 
+const HABIT_ROUND = 6;
+const HABIT_LEAST = 4;
+/**
+ * Sentences to practise one kind of mistake on: the ones where the learner made it and which are not right since, latest
+ * first, then the ones since written right and others already met where it is a common slip, seen longest ago first: so the
+ * next round brings others. Only met ones, so no passage is spoiled. [] = too few.
+ */
+export function habitRound(p: Progress, topic: Topic): string[] {
+  const own = [...new Set([...p.log].reverse().filter((t) => t.topics?.includes(topic)).map((t) => t.id))].filter((id) => p.seen[id]);
+  const met = Object.keys(p.seen).filter((id) => find(id)?.sentence.slips.some((s) => s.topic === topic));
+  const rest = [...own, ...met].sort((a, b) => p.seen[a].at - p.seen[b].at);
+  const ids = [...new Set([...own.filter((id) => !p.seen[id].ok), ...rest])].filter((id) => find(id));
+  return ids.length < HABIT_LEAST ? [] : ids.slice(0, HABIT_ROUND);
+}
+
 /** What happened to a sentence in the session: its FIRST grade counts. */
 export interface Entry extends Said {
   ok: boolean;

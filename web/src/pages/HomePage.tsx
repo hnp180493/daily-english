@@ -1,3 +1,4 @@
+import { LISTENING_URL, listeningLeft } from '../core/listening';
 import { currentPassage, dayPlan, find, lesson, session, startSession, untouched, type Found } from '../core/plan';
 import { addDays, progress, type Progress } from '../core/progress';
 import { settings } from '../core/settings';
@@ -70,6 +71,7 @@ function Day() {
       <section className="job">
         <h1>Xong phần hôm nay</h1>
         <p className="lead">{today > 0 && `Hôm nay bạn đã dịch ${today} câu. `}Còn sức thì dịch tiếp, không thì mai gặp lại.</p>
+        <Listening day={day} />
         <div className="job-go"><button type="button" className="go" onClick={() => start('Dịch thêm', next)}>Dịch thêm {next.length} câu<Icon name="next" /></button></div>
       </section>
     );
@@ -91,6 +93,13 @@ function Day() {
       )}
     </div>
   );
+}
+
+/** The day is done here: what waits in Daily Listening, when it is in use in this browser. */
+function Listening({ day }: { day: string }) {
+  const left = listeningLeft(day);
+  if (left === null) return null;
+  return <div className="links"><a href={LISTENING_URL}>{left ? `Daily Listening còn ${left} mục cần ôn` : 'Qua Daily Listening ôn phần nghe hôm nay'}<Icon name="next" size={18} /></a></div>;
 }
 
 /** The last seven days, today at the end: which ones had some translating. */

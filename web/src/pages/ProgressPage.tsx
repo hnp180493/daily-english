@@ -1,10 +1,11 @@
 import { FRAME_BY_ID, FRAMES, PASSAGES } from '../content';
-import { find, levelLessons } from '../core/plan';
+import { find, habitRound, levelLessons, startSession } from '../core/plan';
 import { addDays, habits, progress, THINK_MIN, thinking, usableFrames, type Progress } from '../core/progress';
-import { LEVEL_IDS, LEVELS, TOPICS } from '../core/types';
+import { LEVEL_IDS, LEVELS, TOPICS, type Topic } from '../core/types';
 import { LEVEL_ART } from '../ui/art';
 import { Art, Icon } from '../ui/Icon';
 import { lookAt, passagesOf } from '../ui/lessonView';
+import { go } from '../ui/nav';
 import { useDay } from '../ui/useDay';
 
 /** The passages finished in each level; before the first one, what each level has. */
@@ -48,6 +49,18 @@ function Before({ p }: { p: Progress }) {
   );
 }
 
+/** One kind of mistake: a click starts a short round on it, once there are enough sentences for one. */
+function Habit({ topic, n, example, round }: { topic: Topic; n: number; example: string; round: string[] }) {
+  const name = TOPICS[topic].label.replace(/^./, (c) => c.toUpperCase());
+  const start = () => {
+    startSession(name, '#/tien-do', round);
+    go('#/dich');
+  };
+  const what = <span><b>{name}</b><small>{example}</small></span>;
+  if (!round.length) return <li className="split">{what}<span>{n} lần</span></li>;
+  return <li><button type="button" className="split" onClick={start}>{what}<span>{n} lần<span className="do">Tập {round.length} câu<Icon name="next" size={18} /></span></span></button></li>;
+}
+
 const sec = (n: number) => `${n.toFixed(1).replace('.', ',')} giây`;
 export default function ProgressPage() {
   const p = progress.use();
@@ -87,7 +100,7 @@ export default function ProgressPage() {
             </>
           )}
           <h2>Lỗi bạn hay mắc</h2>
-          {list.length ? <ul className="rows">{list.map((h) => <li key={h.topic} className="split"><span><b>{TOPICS[h.topic].label.replace(/^./, (c) => c.toUpperCase())}</b><small>{example(h.topic)}</small></span><span>{h.n} lần</span></li>)}</ul> : <p className="muted">Chưa có lỗi nào lặp lại.</p>}
+          {list.length ? <ul className="rows">{list.map((h) => <Habit key={h.topic} topic={h.topic} n={h.n} example={example(h.topic)} round={habitRound(p, h.topic)} />)}</ul> : <p className="muted">Chưa có lỗi nào lặp lại.</p>}
         </section>
         <section className="panel">
           <h2>Bốn tuần qua</h2>

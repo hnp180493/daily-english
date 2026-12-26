@@ -2,7 +2,7 @@
 // Merging is the same in any order and any number of times (merge.test.ts), so no machine has to know what another did.
 import { cleanGone, cleanOwn, goneTexts, ownTexts } from './ownText';
 import { find, session } from './plan';
-import { cleanProgress, LOG_MAX, progress, type Card, type Progress, type Seen, type Try } from './progress';
+import { cleanProgress, firstOf, LOG_MAX, progress, type Card, type First, type Progress, type Seen, type Try } from './progress';
 import { settings, cleanSettings, type Settings } from './settings';
 import { isObject } from './store';
 import type { Passage } from './types';
@@ -35,6 +35,15 @@ const text = (a: unknown, b: unknown): number => {
 const union = (a: object, b: object): string[] => [...new Set([...Object.keys(a), ...Object.keys(b)])].sort();
 
 const bySeen: Order<Seen> = (a, b) => a.at - b.at || Number(b.ok) - Number(a.ok) || text(a.day, b.day) || text(a.said ?? '', b.said ?? '') || text(a.fixed ?? '', b.fixed ?? '') || Number('said' in a) - Number('said' in b);
+const byFirst: Order<First> = (a, b) => b.at - a.at || text(b, a);
+/** The latest grade, with the oldest writing either side knows. */
+function mergeSeen(a: Seen, b: Seen): Seen {
+  const { first: _, ...now } = last(bySeen, a, b);
+  const [x, y] = [firstOf(a), firstOf(b)];
+  const first = x && y ? last(byFirst, x, y) : (x ?? y);
+  const own = firstOf(now);
+  return first && !(own && byFirst(first, own) === 0) ? { ...now, first } : now;
+}
 /** When a card last moved: the last time its sentence, or one of its structure's short sentences, was graded. */
 function moves(p: Progress): Map<string, number> {
   const at = new Map<string, number>();
@@ -49,7 +58,7 @@ const byNeed: Order<Card> = (a, b) => text(b.due, a.due) || b.step - a.step || a
 
 function mergeProgress(a: Progress, b: Progress): Progress {
   const out: Progress = { cards: {}, seen: {}, log: [] };
-  for (const id of union(a.seen, b.seen)) out.seen[id] = a.seen[id] && b.seen[id] ? last(bySeen, a.seen[id], b.seen[id]) : (a.seen[id] ?? b.seen[id]);
+  for (const id of union(a.seen, b.seen)) out.seen[id] = a.seen[id] && b.seen[id] ? mergeSeen(a.seen[id], b.seen[id]) : (a.seen[id] ?? b.seen[id]);
   const [atA, atB] = [moves(a), moves(b)];
   for (const id of union(a.cards, b.cards)) {
     const [x, y] = [a.cards[id], b.cards[id]];

@@ -63,7 +63,15 @@ describe('merging two copies', () => {
     const [a, b] = [doc({ progress: p }), doc({ progress: bare })];
     for (const m of [mergeDocs(a, b), mergeDocs(b, a)]) expect(m.progress.seen[S]).toMatchObject({ said: 'i sleep late', fixed: 'I overslept' });
     const later = record(p, { id: S, ok: false, said: '' }, '2026-12-26', T + 2e8);
-    expect(mergeDocs(a, doc({ progress: later })).progress.seen[S]).toEqual({ day: '2026-12-26', at: T + 2e8, ok: false, said: '' });
+    expect(mergeDocs(a, doc({ progress: later })).progress.seen[S]).toEqual({ day: '2026-12-26', at: T + 2e8, ok: false, said: '', first: { at: T, ok: false, said: 'i sleep late', fixed: 'I overslept' } });
+  });
+  it('the first version is the oldest either machine knows', () => {
+    const a = record(emptyProgress(), { id: S, ok: false, said: 'i sleep late' }, D, T);
+    const b = record(emptyProgress(), { id: S, ok: true, said: 'I overslept' }, '2026-12-26', T + 2e8);
+    for (const m of [mergeDocs(doc({ progress: a }), doc({ progress: b })), mergeDocs(doc({ progress: b }), doc({ progress: a }))]) {
+      expect(m.progress.seen[S]).toMatchObject({ ok: true, said: 'I overslept', first: { at: T, ok: false, said: 'i sleep late' } });
+    }
+    expect(mergeDocs(doc({ progress: a }), doc({ progress: a })).progress.seen[S].first).toBeUndefined();
   });
   it('a sentence learned on one machine does not come back from the other', () => {
     const p = record(emptyProgress(), { id: S, ok: true, hint: true }, D, T);

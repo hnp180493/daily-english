@@ -43,10 +43,16 @@ export interface Said {
   /** The same sentence put right, when it was wrong and somebody could tell how. */
   fixed?: string;
 }
+/** What the learner wrote the first time, once the sentence was translated again. Not there when nobody kept it. */
+export interface First extends Said {
+  at: number;
+  ok: boolean;
+}
 export interface Seen extends Said {
   day: Day;
   at: number;
   ok: boolean;
+  first?: First;
 }
 /** As long as the answer box takes. */
 const SAID_MAX = 400;
@@ -54,6 +60,9 @@ const said = (v: Record<string, unknown> | Said): Said => ({
   ...(typeof v.said === 'string' ? { said: v.said.slice(0, SAID_MAX) } : {}),
   ...(typeof v.fixed === 'string' && v.fixed ? { fixed: v.fixed.slice(0, 2 * SAID_MAX) } : {}),
 });
+/** The oldest writing known of a sentence: a skipped one ("") is none. */
+export const firstOf = (s: Seen | undefined): First | undefined => s?.first ?? (s?.said ? { at: s.at, ok: s.ok, ...said(s) } : undefined);
+const cleanFirst = (v: unknown): { first?: First } => (isObject(v) && typeof v.at === 'number' && v.said && typeof v.said === 'string' ? { first: { at: v.at, ok: v.ok === true, ...said(v) } } : {});
 export interface Progress {
   cards: Record<string, Card>;
   /** Last day each sentence was graded, and whether it was right then. */
@@ -79,7 +88,7 @@ export function cleanProgress(raw: unknown): Progress {
       if (/^[sf]:/.test(id) && isObject(c) && isDay(c.due)) out.cards[id] = { due: c.due, step: Math.max(0, Number(c.step) || 0), miss: Math.max(0, Number(c.miss) || 0) };
     }
   }
-  if (isObject(raw.seen)) for (const [id, s] of Object.entries(raw.seen)) if (isObject(s) && isDay(s.day)) out.seen[id] = { day: s.day, at: time(s.at, s.day), ok: s.ok === true, ...said(s) };
+  if (isObject(raw.seen)) for (const [id, s] of Object.entries(raw.seen)) if (isObject(s) && isDay(s.day)) out.seen[id] = { day: s.day, at: time(s.at, s.day), ok: s.ok === true, ...said(s), ...cleanFirst(s.first) };
   if (Array.isArray(raw.log)) {
     out.log = raw.log.flatMap((t, i): Try[] =>
       isObject(t) && isDay(t.day) && typeof t.id === 'string'
@@ -137,7 +146,8 @@ export function record(p: Progress, o: Outcome, day: Day, at = Date.now()): Prog
     if (o.frame && !cards[`f:${o.frame}`]) cards[`f:${o.frame}`] = { due: addDays(day, o.ok ? WAITS[0] : 1), step: 0, miss: 0 };
   }
   const entry: Try = { day, at, id: o.id, ok: o.ok, ...(o.hint ? { hint: true as const } : {}), ...(o.think !== undefined ? { think: o.think } : {}), ...(o.topics?.length && !o.mine ? { topics: o.topics } : {}) };
-  return { cards, seen: { ...p.seen, [o.id]: { day, at, ok: o.ok, ...said(o) } }, log: [...p.log, entry].slice(-LOG_MAX) };
+  const first = firstOf(p.seen[o.id]);
+  return { cards, seen: { ...p.seen, [o.id]: { day, at, ok: o.ok, ...said(o), ...(first ? { first } : {}) } }, log: [...p.log, entry].slice(-LOG_MAX) };
 }
 
 export const dueIds = (p: Progress, day: Day): string[] =>

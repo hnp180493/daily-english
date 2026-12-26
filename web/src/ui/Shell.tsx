@@ -1,5 +1,6 @@
 // The menu: a sidebar on a wide window, a bar on top and tabs at the foot on a phone, as in Nghe Nối Âm.
 import { useEffect, type ReactNode } from 'react';
+import { LISTENING_URL } from '../core/listening';
 import { cardsToItems, settleOpen } from '../core/plan';
 import { dueIds, progress } from '../core/progress';
 import { AccountMark, AccountRow } from './Account';
@@ -7,8 +8,6 @@ import { Icon, Mark, type IconName } from './Icon';
 import { useDay } from './useDay';
 
 const PAGES: readonly (readonly [to: string, label: string, icon: IconName])[] = [['', 'Hôm nay', 'today'], ['bai', 'Kho bài', 'library'], ['on-tap', 'Ôn tập', 'review'], ['tien-do', 'Tiến độ', 'progress']];
-/** Daily Listening (its old name, still in many comments here: Nghe Nối Âm), served by another repository under this site's address. The whole address, so it also works from localhost. */
-const LISTENING_URL = 'https://dailyenglish.qzz.io/english-listening/';
 /** Its lesson pages anyone can read (also what search engines find them by). */
 const LISTENING_LESSONS_URL = `${LISTENING_URL}bai-hoc/`;
 /** As at the foot of the old site. */

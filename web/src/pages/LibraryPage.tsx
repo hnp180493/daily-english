@@ -100,7 +100,7 @@ export function PassagePage({ id }: { id: string }) {
               {l.state === 'half' && <button type="button" onClick={() => again()}>Dịch lại từ đầu</button>}
             </div>
           </div>
-          {l.state === 'done' && <details><summary>{sentenceIds(x).some((s) => p.seen[s]?.said) ? 'Xem lại bạn đã dịch gì' : 'Xem câu mẫu'}</summary><Pairs ids={sentenceIds(x)} last /></details>}
+          {l.state === 'done' && <details><summary>{sentenceIds(x).some((s) => p.seen[s]?.said || p.seen[s]?.first) ? 'Xem lại bạn đã dịch gì' : 'Xem câu mẫu'}</summary><Pairs ids={sentenceIds(x)} last /></details>}
           {x.own && <div className="links"><button type="button" onClick={drop}>Xóa đoạn này</button></div>}
         </section>
         {frames.length > 0 && <section className="panel"><h2>Mẫu câu trong bài</h2><ul className="rows">{frames.map((f) => <li key={f.id}><a href={`#/mau/${f.id}`}><b lang="en">{f.en}</b><small>{f.vi}</small></a></li>)}</ul></section>}
@@ -135,7 +135,7 @@ export function FramePage({ id }: { id: string }) {
   );
 }
 
-/** Sentences with their samples; `last`: and what the learner wrote for each the last time. */
+/** Sentences with their samples; `last`: and what the learner wrote for each, the last time and (when it was other words) the first. */
 function Pairs({ ids, last }: { ids: readonly string[]; last?: boolean }) {
   const { seen } = progress.use();
   return (
@@ -143,12 +143,14 @@ function Pairs({ ids, last }: { ids: readonly string[]; last?: boolean }) {
       {ids.map((id) => {
         const { vi, model } = find(id)!.sentence;
         const s = last ? seen[id] : undefined;
+        const first = s?.first && s.first.said !== s.said ? s.first : undefined;
         return (
           <li key={id} className="pair">
             <span>{vi}</span>
-            {s?.said ? (
+            {s?.said || first ? (
               <dl>
-                <dt>Bạn dịch</dt><dd><Said of={s} /></dd>
+                {first && <><dt>Lần đầu</dt><dd><Said of={first} /></dd></>}
+                {s?.said && <><dt>{first ? 'Gần nhất' : 'Bạn dịch'}</dt><dd><Said of={s} /></dd></>}
                 <dt>Câu mẫu</dt><dd className="en" lang="en">{model}</dd>
               </dl>
             ) : <span className="en" lang="en">{model}</span>}

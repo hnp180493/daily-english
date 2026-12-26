@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FRAMES, PASSAGES } from '../content';
-import { cardsToItems, currentPassage, dayPlan, drillOf, find, lesson, levelLessons, sentenceIds, session, startLesson, startSession } from './plan';
+import { parseListeningLeft } from './listening';
+import { cardsToItems, currentPassage, dayPlan, drillOf, find, habitRound, lesson, levelLessons, sentenceIds, session, startLesson, startSession } from './plan';
 import { addDays, cleanProgress, dueIds, emptyProgress, habits, record, thinking, usableFrames, type Outcome, progress, type Progress } from './progress';
 
 const D = '2026-12-24';
@@ -32,6 +33,49 @@ describe('a passage sentence', () => {
   it('practised before its day: the date stays', () => {
     const p = record(emptyProgress(), { id: S, ok: false }, D);
     expect(record(p, { id: S, ok: true }, D).cards[S]).toEqual(p.cards[S]);
+  });
+});
+
+describe('the first version', () => {
+  it('stays when the sentence is translated again, whatever comes after', () => {
+    let p = record(emptyProgress(), { id: S, ok: false, said: 'i forget lock', fixed: 'I forgot to lock' }, D, 10);
+    expect(p.seen[S].first).toBeUndefined();
+    p = record(p, { id: S, ok: false, said: '' }, D, 20);
+    p = record(p, { id: S, ok: true, said: 'I forgot to lock' }, D, 30);
+    expect(p.seen[S]).toMatchObject({ ok: true, said: 'I forgot to lock', first: { at: 10, ok: false, said: 'i forget lock', fixed: 'I forgot to lock' } });
+    expect(cleanProgress(JSON.parse(JSON.stringify(p)))).toEqual(p);
+  });
+  it('a skipped sentence is no version', () => {
+    const p = record(record(emptyProgress(), { id: S, ok: false, said: '' }, D, 10), { id: S, ok: true, said: 'I forgot' }, D, 20);
+    expect(p.seen[S].first).toBeUndefined();
+  });
+});
+
+describe('a round on one kind of mistake', () => {
+  const past = PASSAGES.flatMap((x) => sentenceIds(x)).filter((id) => find(id)!.sentence.slips.some((s) => s.topic === 'qua-khu'));
+  it('the ones that went wrong first, latest first, then met ones where it is common; never an unread one', () => {
+    let p = record(emptyProgress(), { id: S, ok: false, topics: ['qua-khu'] }, D, 10);
+    p = record(p, { id: 'f:end-up:1', ok: false, topics: ['qua-khu'] }, D, 20);
+    expect(habitRound(p, 'qua-khu')).toEqual([]);
+    const others = past.filter((id) => id !== S).slice(0, 8);
+    others.forEach((id, i) => (p = record(p, { id, ok: true }, D, 30 + i)));
+    expect(habitRound(p, 'qua-khu')).toEqual(['f:end-up:1', S, ...others.slice(0, 4)]);
+    for (const id of habitRound(p, 'qua-khu')) p = record(p, { id, ok: true }, D, 100);
+    expect(habitRound(p, 'qua-khu').slice(0, 4)).toEqual(others.slice(4)); // the round just done goes to the back
+    expect(habitRound(p, 'so-sanh').every((id) => p.seen[id])).toBe(true);
+  });
+});
+
+describe('what Daily Listening leaves', () => {
+  it('a number for today, only a way there when it was used yesterday, else nothing', () => {
+    const note = { day: D, left: 12, any: true, owner: 'a' };
+    expect(parseListeningLeft(note, D)).toBe(12);
+    expect(parseListeningLeft(note, D, 'a')).toBe(12);
+    expect(parseListeningLeft(note, D, 'b')).toBeNull();
+    expect(parseListeningLeft({ ...note, left: 0 }, D)).toBeNull();
+    expect(parseListeningLeft({ ...note, day: addDays(D, -1), left: 0 }, D)).toBe(0);
+    expect(parseListeningLeft({ ...note, day: addDays(D, -1), left: 0, any: false }, D)).toBeNull();
+    for (const x of [null, 3, {}, { ...note, day: addDays(D, -2) }, { ...note, left: 'x' }]) expect(parseListeningLeft(x, D)).toBeNull();
   });
 });
 
