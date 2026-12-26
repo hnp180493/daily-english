@@ -1,11 +1,13 @@
 // Slips of the first weeks that a learner met: each one stays fixed.
 import { expect, test } from 'vitest';
-import { points } from './explain';
-import { byRows, diffWords, gradeLocally, rightText } from './grade';
-import { applyDoc, emptyDoc, mergeDocs } from './merge';
+import { headOf, points } from './explain';
+import { fromAi, readAnswer } from './aiGrade';
+import { byRows, diffWords, gradeLocally, rightText, shortened } from './grade';
+import { applyDoc, cleanDoc, emptyDoc, mergeDocs } from './merge';
 import { cutSentences } from './ownText';
 import { dayPlan, find, session, startSession } from './plan';
 import { addDays, emptyProgress, record } from './progress';
+import { change, cleanSettings, settings } from './settings';
 
 const row = (wrong: string, right: string) => ({ wrong, right });
 test('each correction of the AI is one place, with its own reason', () => {
@@ -77,8 +79,57 @@ test('a hint does not make a card disappear sooner', () => {
   expect(record(start, { id: 's:di-tre:0', ok: true, hint: true }, '2026-12-03').cards['s:di-tre:0']).toEqual({ due: '2026-12-05', step: 0, miss: 2 });
 });
 test('a machine where no level was chosen never overwrites one where it was', () => {
-  const doc = (level: 0 | 3, perDay: 4 | 8, at: number) => ({ ...emptyDoc(), settings: { level, perDay, at } });
-  expect(mergeDocs(doc(0, 4, 99), doc(3, 8, 1)).settings).toEqual({ level: 3, perDay: 8, at: 1 });
+  const doc = (level: 0 | 3, perDay: 4 | 8, at: number) => ({ ...emptyDoc(), settings: { level, perDay, fix: true, at } });
+  expect(mergeDocs(doc(0, 4, 99), doc(3, 8, 1)).settings).toEqual({ level: 3, perDay: 8, fix: true, at: 1 });
+});
+test('"What do we eat tonight?" is one mistake, with a reason that is true', () => {
+  const s = find('s:com-toi:0')!.sentence;
+  const g = gradeLocally(s, 'Are you hungry? What do we eat tonight?');
+  expect(g).toMatchObject({ verdict: 'bad', sure: true, head: 'Đúng ý, sai 1 chỗ' });
+  expect(g.mistakes[0].why).toContain('thói quen');
+  expect(gradeLocally(s, 'Are you hungry? What do we have for dinner?').mistakes).toHaveLength(1);
+});
+test('what an AI changes in two places for one reason is one place, and a "yet" nobody asked for is not there', () => {
+  const typed = 'Are you hungry? What do we cook tonight?';
+  const why = 'Hỏi chuyện tối nay thì dùng *are*.';
+  const g = fromAi(typed, { right: false, corrected: 'Are you hungry yet? What are we cooking tonight?', mistakes: [{ topic: 'tuong-lai', wrong: 'do', right: 'are', why }] });
+  expect(headOf(g)).toBe('Đúng ý, sai 1 chỗ');
+  expect(points(g).points).toEqual([{ wrong: 'do we cook', right: 'are we cooking', reasons: [expect.objectContaining({ why })] }]);
+  expect(rightText(g.segs)).toBe('Are you hungry? What are we cooking tonight?');
+  // nothing but the "yet": right. With a reason of its own it stays
+  const yet = (mistakes: Parameters<typeof fromAi>[1]['mistakes']) => fromAi('Have you eaten?', { right: false, corrected: 'Have you eaten yet?', mistakes });
+  expect(yet([]).verdict).toBe('ok');
+  expect(yet([{ topic: 'thieu-y', wrong: '', right: 'yet', why: 'Có *chưa* thì thêm *yet*.' }]).verdict).toBe('bad');
+  // two mistakes stay two
+  const two = fromAi('Do you see him tomorrow at work?', { right: false, corrected: 'Will you meet him tomorrow at work?', mistakes: [{ topic: 'tuong-lai', why: 'Ngày mai thì dùng *will*.' }] });
+  expect(points(two).points).toHaveLength(2);
+});
+test('"Tự sửa" turned off stays off beside a tab from before it existed, and the later choice wins', () => {
+  const off = cleanDoc({ settings: { level: 2, perDay: 4, fix: false, at: 5 } });
+  const old = cleanDoc({ settings: { level: 2, perDay: 4, at: 5 } });
+  expect(old.settings.fix).toBe(true);
+  expect(mergeDocs(off, old).settings.fix).toBe(false);
+  expect(mergeDocs(old, off).settings.fix).toBe(false);
+  expect(mergeDocs(off, cleanDoc({ settings: { level: 2, perDay: 4, fix: true, at: 6 } })).settings.fix).toBe(true);
+  change({ fix: false });
+  expect(settings.get()).toMatchObject({ fix: false });
+  expect(settings.get().at).toBeGreaterThan(0);
+  settings.set(cleanSettings(null));
+});
+test('a question without its opening, as people say it, is right', () => {
+  const s = find('s:com-toi:0')!.sentence;
+  expect(gradeLocally(s, 'hungry? what should we eat tonight?').verdict).toBe('ok');
+  expect(gradeLocally(s, 'Are you hungry? What should we eat tonight?').verdict).toBe('ok');
+  expect(gradeLocally(s, 'I hungry. What should we eat tonight?').verdict).not.toBe('ok');
+  expect(shortened('Are you hungry? Do you want some phở?')).toEqual(['hungry? Do you want some phở?', 'Are you hungry? want some phở?', 'hungry? want some phở?']);
+  expect(shortened('I know how you are. Do you?')).toEqual([]);
+  expect(shortened('Did you eat? I do. You have you.')).toEqual([]);
+});
+test('an AI that wants "Are you hungry?" does not make "Hungry?" wrong', () => {
+  const s = find('s:com-toi:0')!.sentence;
+  const ask = (sentence: string, typed: string) => readAnswer(`{"right": false, "sentence": "${sentence}"}\n{"type": "thieu-y", "wrong": "", "correct": "Are you", "why": "Thiếu ý."}`, true, typed, s);
+  expect(ask('Are you hungry? What do you wanna eat tonight?', 'hungry? what do you wanna eat tonight?')).toMatchObject({ right: true });
+  expect(ask('Are you hungry? What should we eat tonight?', 'hungry? what we should eat tonight?')).toMatchObject({ right: false });
 });
 test('what was done on the phone is not asked again on the PC', () => {
   const ids = [0, 1, 2].map((i) => `s:di-tre:${i}`);

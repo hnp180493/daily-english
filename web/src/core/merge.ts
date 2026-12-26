@@ -9,7 +9,7 @@ import type { Passage } from './types';
 
 export interface Doc {
   v: 1;
-  settings: Pick<Settings, 'level' | 'perDay' | 'at'>;
+  settings: Pick<Settings, 'level' | 'perDay' | 'fix' | 'at'>;
   progress: Progress;
   own: Passage[];
   gone: string[];
@@ -20,8 +20,8 @@ const GONE_MAX = 500;
 
 export function cleanDoc(raw: unknown): Doc {
   const r = isObject(raw) ? raw : {};
-  const { level, perDay, at } = cleanSettings(r.settings);
-  return { v: 1, settings: { level, perDay, at }, progress: cleanProgress(r.progress), own: cleanOwn(r.own), gone: cleanGone(r.gone) };
+  const { level, perDay, fix, at } = cleanSettings(r.settings);
+  return { v: 1, settings: { level, perDay, fix, at }, progress: cleanProgress(r.progress), own: cleanOwn(r.own), gone: cleanGone(r.gone) };
 }
 export const emptyDoc = (): Doc => cleanDoc(null);
 
@@ -85,7 +85,8 @@ export function mergeDocs(a: Doc, b: Doc): Doc {
   for (const p of [...a.own, ...b.own]) if (!gone.includes(p.id)) own.set(p.id, own.has(p.id) ? last(text, own.get(p.id)!, p) : p);
   return {
     v: 1,
-    settings: last((x, y) => Number(x.level > 0) - Number(y.level > 0) || x.at - y.at || x.level - y.level || x.perDay - y.perDay, a.settings, b.settings),
+    // (`fix` off wins a tie: a tab from before it existed sends the same settings back without it)
+    settings: last((x, y) => Number(x.level > 0) - Number(y.level > 0) || x.at - y.at || x.level - y.level || x.perDay - y.perDay || Number(y.fix) - Number(x.fix), a.settings, b.settings),
     progress: mergeProgress(a.progress, b.progress),
     own: [...own.values()].sort((x, y) => down(x.id, y.id)),
     gone,

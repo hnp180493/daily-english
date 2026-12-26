@@ -38,6 +38,7 @@ export default function SettingsPage() {
       <section className="set"><h2>Buổi học</h2><div>
       <div className="field"><span>Cấp đang học</span><Choice label="Cấp đang học" value={st.level || 1} options={LEVEL_IDS.map((l) => [l, LEVELS[l]] as const)} onPick={(level) => change({ level })} /></div>
       <div className="field"><span>Câu mới mỗi ngày</span><Choice label="Câu mới mỗi ngày" value={st.perDay} options={PER_DAY.map((n) => [n, String(n)] as const)} onPick={(perDay) => change({ perDay })} /></div>
+      <div className="field"><span>Tự sửa trước khi xem đáp án</span><Choice label="Tự sửa trước khi xem đáp án" value={st.fix ? 1 : 0} options={[[1, 'Bật'], [0, 'Tắt']]} onPick={(v) => change({ fix: v === 1 })} /></div>
       <div className="field"><span>Màu nền</span><Choice<Theme> label="Màu nền" value={st.theme} options={[['system', 'Theo máy'], ['light', 'Sáng'], ['dark', 'Tối']]} onPick={(theme) => { change({ theme }); applyTheme(theme); }} /></div>
       </div></section>
       <section className="set"><h2>AI chấm câu</h2><div><Ai /></div></section>

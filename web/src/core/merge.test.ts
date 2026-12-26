@@ -29,7 +29,7 @@ describe('merging two copies', () => {
   const base = learner(7);
   const docs = [11, 12, 13, 14, 15].map((s, i) => doc({
     progress: learner(s, i % 2 ? base : undefined, 10 + i * 9),
-    settings: { level: ((i % 4) + 1) as 1, perDay: 4, at: i % 3 },
+    settings: { level: ((i % 4) + 1) as 1, perDay: 4, fix: i % 2 > 0, at: i % 3 },
     own: [own(`a${i}`), own('b')],
     gone: i === 2 ? ['cua-ban-a1'] : [],
   }));
@@ -80,8 +80,8 @@ describe('merging two copies', () => {
     expect(dueIds(mergeDocs(doc({ progress: p }), doc({ progress: done })).progress, '2027-01-30')).not.toContain(S);
   });
   it('the level chosen last wins; a deleted text stays deleted', () => {
-    const m = mergeDocs(doc({ settings: { level: 3, perDay: 8, at: 5 }, own: [own('x')] }), doc({ settings: { level: 1, perDay: 4, at: 9 }, gone: ['cua-ban-x'] }));
-    expect(m.settings).toEqual({ level: 1, perDay: 4, at: 9 });
+    const m = mergeDocs(doc({ settings: { level: 3, perDay: 8, fix: true, at: 5 }, own: [own('x')] }), doc({ settings: { level: 1, perDay: 4, fix: false, at: 9 }, gone: ['cua-ban-x'] }));
+    expect(m.settings).toEqual({ level: 1, perDay: 4, fix: false, at: 9 });
     expect(m.own).toEqual([]);
   });
 });

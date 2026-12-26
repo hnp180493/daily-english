@@ -7,6 +7,7 @@ import { diffWords, gradeLocally, rightText, samePlain, sameWords } from '../cor
 import { find, leave, lesson, session, type Entry, type Found, type Session } from '../core/plan';
 import { dayOf, daysBetween, progress } from '../core/progress';
 import { hush, say } from '../core/say';
+import { settings } from '../core/settings';
 import { TOPICS, type Grade, type Passage } from '../core/types';
 import { Label, Marked, Points, Said, Sample, Spots, Stars, Thinking } from '../ui/bits';
 import { Icon, type IconName } from '../ui/Icon';
@@ -55,7 +56,7 @@ const unsure = (g: Grade): boolean => (g as Grade & { sure?: boolean }).sure ===
 function One({ s, f }: { s: Session; f: Found }) {
   const q = f.sentence;
   const ai = useAiStatus().configured;
-  const [step, setStep] = useState<Step>(s.open ? 'fix' : 'ask');
+  const [step, setStep] = useState<Step>(!s.open ? 'ask' : settings.get().fix ? 'fix' : 'done'); // turned off in between: the answer, at once
   const [text, setText] = useState(s.text);
   const [hints, setHints] = useState(s.hints ?? 0);
   const [all, setAll] = useState(false);
@@ -148,7 +149,7 @@ function One({ s, f }: { s: Session; f: Found }) {
     const show = (x: Grade) => {
       if (!told) {
         if (x.verdict !== 'unsure') settle(x.verdict === 'ok', typed, x);
-        fix = once && fixable(x);
+        fix = once && settings.get().fix && fixable(x);
         if (fix) {
           setText(typed);
           caret0.current = caretOf(typed, x.segs);

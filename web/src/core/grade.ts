@@ -11,10 +11,20 @@ export function answers(s: Gradable): string[] {
   if (!list) answersOf.set(s, (list = [...new Set([s.model, ...s.also].flatMap(expand))]));
   return list;
 }
+/** The opening people leave out when they talk: "Hungry?", "Want some coffee?", "Been waiting long?". Not "did": the past would go with it. */
+const OPENING = /(^|[.!?]["”]?\s+)(["“]?)(?:are|do|have) you (?=[^.!?]*\?)/gi;
+/** A sentence with one or more of its openings left out; nothing when it has none. */
+export function shortened(text: string): string[] {
+  const n = Math.min(3, [...text.matchAll(OPENING)].length);
+  return Array.from({ length: 2 ** n - 1 }, (_, k) => {
+    let i = 0;
+    return text.replace(OPENING, (all: string, stop: string, quote: string) => ((k + 1) >> i++) & 1 ? stop + quote : all);
+  });
+}
 const keySets = new WeakMap<Gradable, Set<string>>();
 function accepted(s: Gradable): Set<string> {
   let set = keySets.get(s);
-  if (!set) keySets.set(s, (set = new Set(answers(s).flatMap((a) => keysOf(a, true)))));
+  if (!set) keySets.set(s, (set = new Set(answers(s).flatMap((a) => [a, ...shortened(a)]).flatMap((a) => keysOf(a, true)))));
   return set;
 }
 /** Written with these very words: "it is" is not "it's" where "it has" is meant. */

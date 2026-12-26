@@ -2,10 +2,10 @@
 // It answers in small JSON objects with every part named, as in the old app, the sentence first, so the screen can show it while
 // the reasons are still being written. Nothing is believed blindly: what is no sentence of the learner's is not shown as one.
 import { aiStream } from './ai';
-import { answers, bare, byRows, countText, diffWords, gradeLocally, sameWords } from './grade';
+import { answers, bare, byRows, countText, diffWords, gradeLocally, sameWords, shortened } from './grade';
 import { splitWords } from './normalize';
 import type { Found } from './plan';
-import { isTopic, TOPIC_IDS, TOPICS, type Grade, type Mistake, type Sentence, type Topic } from './types';
+import { isTopic, TOPIC_IDS, TOPICS, type Grade, type Mistake, type Seg, type Sentence, type Topic } from './types';
 
 export const SYSTEM = `You check how a Vietnamese adult translated one Vietnamese sentence into everyday American English.
 
@@ -14,6 +14,7 @@ Decide right or wrong:
 - Never call it wrong for style, for being longer or shorter, for contractions, capitals, punctuation, British spelling, or for not using the sample's structure.
 - Wrong = a real grammar mistake, a wrong or missing meaning, a word that does not fit, or word-for-word Vietnamese that a native speaker would not say.
 
+- Questions as people say them, without the opening "Are you", "Do you" or "Have you", are right: "Hungry?", "Want some coffee?", "Been waiting long?".
 - When you are not sure that something is a mistake, it is not a mistake.
 
 Answer with JSON objects only, one per line, nothing before, between or after them, no markdown.
@@ -23,11 +24,11 @@ When wrong, first the whole sentence put right, then one line per changed place,
 {"right": false, "sentence": "..."}
 {"type": "...", "wrong": "...", "correct": "...", "why": "..."}
 
-- "sentence": the learner's sentence with only the wrong words changed. It keeps every word of the learner that is fine, changes as little as possible, and must itself be right.
-- "wrong": the learner's words, exactly as typed; "" when a word was missing. "correct": what stands there in "sentence"; "" when a word must go. Never two lines about the same words, never a line about words you did not change, capital letters or punctuation.
+- "sentence": the learner's sentence with only the wrong words changed. It keeps every word of the learner that is fine, changes as little as possible, and must itself be right. Never add a word the sentence is right without, such as yet, just or already.
+- "wrong": the learner's words, exactly as typed; "" when a word was missing. "correct": what stands there in "sentence"; "" when a word must go. One mistake that changes two places is one line, with the words between them: "do we eat" and "are we eating". Never two lines about the same words, never a line about words you did not change, capital letters or punctuation.
 - "type": ${TOPIC_IDS.map((t) => `${t} = ${TOPICS[t].label}`).join('; ')}.
   "thieu-y" only when a whole idea of the Vietnamese sentence is missing. A missing small word such as *to*, *the*, *at* is dang-tu, mao-tu or gioi-tu.
-- "why" teaches the REASON in one or two short, friendly Vietnamese sentences (at most 35 words): what the learner's words really say to an American, or the rule behind the fix. The screen already shows the wrong and the right words side by side, so a "why" that only says "X không đúng, nên dùng Y" is useless and not allowed. English words stand between *stars*, never between quotes. No grammar jargon beyond: danh từ, động từ, tính từ, quá khứ, hiện tại, cột ba, số nhiều. No dashes, no praise.
+- "why" is never empty and teaches the REASON in one or two short, friendly Vietnamese sentences (at most 35 words): what the learner's words really say to an American, or the rule behind the fix. The screen already shows the wrong and the right words side by side, so a "why" that only says "X không đúng, nên dùng Y" is useless and not allowed. English words stand between *stars*, never between quotes. No grammar jargon beyond: danh từ, động từ, tính từ, quá khứ, hiện tại, cột ba, số nhiều. No dashes, no praise. *We are eating out tonight* is a plan for later (chuyện đã định), never "hành động đang xảy ra".
 
 Example, for "This morning I sleep over because I forgot set the clock":
 {"right": false, "sentence": "This morning I overslept because I forgot to set the alarm."}
@@ -67,9 +68,36 @@ const topicOf = (topic: string, right: string, why: string): Topic => {
   return topic === 'thieu-y' ? (SMALL[word] ?? topic) : topic;
 };
 
+/** A sentence is as right without these: one the AI put in and says nothing about is taken out again ("hungry yet?" for "hungry?"). */
+const LOOSE = new Set(['yet', 'just', 'already', 'really', 'actually', 'so']);
+function asked(typed: string, corrected: string, mistakes: readonly Mistake[]): string {
+  const told = new Set(mistakes.flatMap((m) => [...wordsOf(m.right ?? ''), ...m.why.split('*').filter((_, i) => i % 2).flatMap(wordsOf)]));
+  return diffWords(typed, corrected).reduce((out, s) => {
+    const word = 'same' in s ? s.same : s.right;
+    if ('same' in s || s.wrong || !LOOSE.has(bare(word)) || told.has(bare(word))) return `${out} ${word}`.trim();
+    return out.replace(/[.,!?]*$/, /[.,!?]*$/.exec(word)![0] || '$&');
+  }, '');
+}
+const AUX = new Set('do does did am is are was were have has had will would can could should'.split(' '));
+/** "do we eat" for "are we eating" is one mistake in two places. */
+function oneVerb(segs: readonly Seg[]): Seg[] {
+  const out: Seg[] = [];
+  for (const s of segs) {
+    const [helper, between] = out.slice(-2);
+    const small = helper && 'wrong' in helper && [...wordsOf(helper.wrong), ...wordsOf(helper.right)].every((w) => AUX.has(w));
+    const forms = 'wrong' in s && [wordsOf(s.wrong), wordsOf(s.right)];
+    if (small && between && 'same' in between && between.same.split(' ').length < 4 && !/[.,!?;:]/.test(between.same) && forms && forms.every((w) => w.length === 1) && forms[0][0].slice(0, 2) === forms[1][0].slice(0, 2)) {
+      const whole = (a: string, c: string) => `${a} ${between.same} ${c}`.trim();
+      out.splice(-2, 2, { wrong: whole(helper.wrong, (s as { wrong: string }).wrong), right: whole(helper.right, (s as { right: string }).right) });
+    } else out.push(s);
+  }
+  return out;
+}
+
 export function fromAi(typed: string, a: Answer, live = false): Grade {
-  const corrected = plain(a.corrected);
-  if (a.right || sameWords(typed, corrected)) return { verdict: 'ok', head: 'Đúng', segs: [{ same: typed }], mistakes: [] };
+  let corrected = plain(a.corrected);
+  const ok: Grade = { verdict: 'ok', head: 'Đúng', segs: [{ same: typed }], mistakes: [] };
+  if (a.right || sameWords(typed, corrected)) return ok;
   const mistakes = a.mistakes.slice(0, 8).flatMap((m): Mistake[] => {
     const why = starred(m.why);
     const [wrong, right] = [plain(m.wrong ?? ''), plain(m.right ?? '')];
@@ -77,9 +105,13 @@ export function fromAi(typed: string, a: Answer, live = false): Grade {
   });
   // the reasons are still coming: whether the meaning is right, and in how many places, is not known yet
   if (live) return { verdict: 'bad', head: 'Có chỗ cần sửa', segs: diffWords(typed, corrected), mistakes };
+  corrected = asked(typed, corrected, mistakes);
+  if (sameWords(typed, corrected)) return ok;
   const meaning = mistakes.some((m) => m.topic === 'sai-nghia' || m.topic === 'thieu-y');
   const rows = mistakes.length ? byRows(typed, corrected, mistakes.map((m) => ({ wrong: m.wrong ?? '', right: m.right ?? '' }))) : null;
-  const marks = rows ? { segs: rows.segs, mistakes: rows.order.map((k) => mistakes[k]), paired: true } : { segs: diffWords(typed, corrected), mistakes };
+  const segs = diffWords(typed, corrected);
+  const more = segs.filter((s) => 'wrong' in s).length > mistakes.length;
+  const marks = rows ? { segs: rows.segs, mistakes: rows.order.map((k) => mistakes[k]), paired: true } : { segs: more ? oneVerb(segs) : segs, mistakes };
   return { verdict: 'bad', head: `${meaning ? 'Chưa đúng ý' : 'Đúng ý'}, ${countText(Math.max(1, mistakes.length)).toLowerCase()}`, ...marks };
 }
 
@@ -174,7 +206,10 @@ export function readAnswer(text: string, whole: boolean, typed: string, s: Sente
   if (said.right) return { right: true, corrected: '', mistakes: [] };
   const good = said.sentences.filter((x) => fits(x, typed, s));
   const corrected = good.find((x) => !sameWords(typed, x)) ?? good[0] ?? (whole ? rebuilt(typed, said.mistakes) : '');
-  return corrected ? { right: false, corrected, mistakes: said.mistakes } : null;
+  if (!corrected) return null;
+  // "Hungry?" is no mistake, even for a model that wants "Are you hungry?"
+  if (!sameWords(typed, corrected) && shortened(corrected).some((x) => sameWords(typed, x))) return { right: true, corrected: '', mistakes: [] };
+  return { right: false, corrected, mistakes: said.mistakes };
 }
 
 /** `onPart` gets the grade as soon as the corrected sentence is there, and again with every piece of a reason. */
